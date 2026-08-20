@@ -1,0 +1,45 @@
+# Generated documentation
+README.html
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+build/
+dist/
+*.o
+*.a
+*.so
+
+# Temporary files
+tmp/
+temp/
+
+# Logs
+*.log
+
+# Test / coverage artifacts
+.coverage
+coverage/
+.pytest_cache/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+ENV/
+
+# C/C++ tooling
+.cmake/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
