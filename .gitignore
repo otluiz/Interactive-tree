@@ -43,3 +43,7 @@ ENV/
 CMakeFiles/
 CMakeCache.txt
 compile_commands.json
+
+# tree upstream/Debian source (reference only: apt source tree)
+/tree-2.1.0/
+/tree_2.1.0*
