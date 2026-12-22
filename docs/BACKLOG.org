@@ -553,7 +553,7 @@ Ctrl-C e ~SIGTERM~.
 Proposta para ~tree --interactive | less~: se stdout não for um terminal,
 sair com erro em vez de enviar sequências de controle ao outro programa.
 
-*** NEXT M0.9 — Investigar suporte a mouse
+*** DONE M0.9 — Investigar suporte a mouse
 
 Pesquisar as possibilidades de captura de eventos de mouse em
 terminais Unix/Linux.
@@ -571,7 +571,43 @@ Objetivo:
 
 Determinar a camada mínima necessária para implementar a interação.
 
-*** TODO M0.10 — Identificar ponto de extensão
+Resultado:
+
+*O mouse é viável só com sequências de escape, sem biblioteca adicional.*
+
+| Função                          | Ligar          | Desligar       |
+|---------------------------------+----------------+----------------|
+| movimento, com ou sem botão     | ~ESC [ ? 1003 h~ | ~ESC [ ? 1003 l~ |
+| coordenadas em formato SGR      | ~ESC [ ? 1006 h~ | ~ESC [ ? 1006 l~ |
+
+Cada evento chega como ~ESC [ < botão ; coluna ; linha M~ (~m~ ao soltar).
+Uma leitura pode trazer vários eventos ou só parte de um: é preciso guardar
+o que sobrou para a leitura seguinte. ~ESC ] 11 ; ?~ pergunta a cor de fundo.
+
+Testes com um programa descartável:
+
+| Ambiente                                | Movimento | Clique | Fundo        |
+|-----------------------------------------+-----------+--------+--------------|
+| terminal real (~xterm-256color~)        | sim       | sim    | respondeu    |
+| ~tmux~ 3.3a, simulado, ~mouse~ on e off | sim       | sim    | não testado  |
+| ~screen~, SSH                           | não testado | não testado | não testado |
+
+No terminal real, conferido por Othon em 2026-12-22: 516 movimentos,
+11 cliques, 133 eventos de roda; realce sem atraso e com cor aprovada, clique
+sempre no nome certo e terminal normal após sair.
+
+Decisões para o protótipo:
+
+- o clique vale ao pressionar o botão: houve 22 movimentos com o botão
+  pressionado, que não devem invalidar o clique;
+- a roda rola a árvore;
+- a cor do realce segue o fundo informado; sem resposta, usar a de fundo
+  escuro;
+- sem eventos de movimento, o clique continua funcionando, sem realce.
+
+Pendente: SSH (M5.15), ~tmux~ em terminal real (M5.16) e ~screen~.
+
+*** NEXT M0.10 — Identificar ponto de extensão
 
 Com base nas investigações anteriores, determinar onde a opção
 ~--interactive~ poderia ser introduzida.
@@ -746,10 +782,10 @@ Investigar ~xdg-open~ e alternativas.
 
 * Próxima sessão
 
-** NEXT M0.9 — Investigar suporte a mouse
+** NEXT M0.10 — Identificar ponto de extensão
 
-Rodar o programa de teste em terminais reais: direto, em ~tmux~ e via SSH.
-Verificar movimento sem botão, clique, realce e cor de fundo informada.
+Confirmar o desvio em ~main()~ antes de ~emit_tree()~ (~tree.c:563~) e
+decidir as combinações de opções deixadas em aberto em M0.4 e M0.5.
 
 * Histórico de commits
 
@@ -836,5 +872,5 @@ não só os cliques. Verificar em M0.9, inclusive em ~tmux~ e via SSH.
 A próxima atividade é:
 
 #+begin_example
-M0.9 — Investigar suporte a mouse
+M0.10 — Identificar ponto de extensão
 #+end_example
