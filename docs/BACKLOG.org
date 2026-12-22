@@ -699,13 +699,17 @@ Resultado: ~docs/M0_CONCLUSOES.org~. ~README.md~ atualizado.
 
 Objetivo: produzir o primeiro protótipo executável do modo interativo.
 
-*** NEXT M1.0 — Definir a versão de base
+*** DONE M1.0 — Definir a versão de base
 
 Escolher entre 2.3.2 (atual) e 2.1.0 (Debian Bookworm) e como o código do
 ~tree~ entra neste repositório. Recomendação: 2.3.2, porque um patch para o
 upstream precisa partir da versão atual.
 
-*** TODO M1.1 — Criar opção --interactive
+Resultado: base 2.3.2, importada sem alterações em ~tree/~ (commit
+~1a41b51~ do upstream). Para ver tudo o que o projeto mudou, comparar ~tree/~
+com o commit de importação.
+
+*** NEXT M1.1 — Criar opção --interactive
 
 *** TODO M1.2 — Implementar renderer interativo mínimo
 
@@ -845,9 +849,10 @@ arquivos ou diretórios pessoais.
 
 * Próxima sessão
 
-** NEXT M1.0 — Definir a versão de base
+** NEXT M1.1 — Criar opção --interactive
 
-M0 concluído: ver ~docs/M0_CONCLUSOES.org~.
+Em ~tree/tree.c~: opção em ~struct Flags~, reconhecimento em ~main()~,
+~usage()~, página de manual e erros das combinações decididas em M0.10.
 
 * Histórico de commits
 
@@ -940,5 +945,5 @@ ao mantenedor do upstream. Tarefa: M5.17.
 A próxima atividade é:
 
 #+begin_example
-M1.0 — Definir a versão de base
+M1.1 — Criar opção --interactive
 #+end_example

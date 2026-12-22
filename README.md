@@ -617,7 +617,7 @@ Estado atual:
 
 O `tree` é distribuído sob a GPL, versão 2 ou posterior (`strverscmp.c` sob a LGPL, versão 2.1 ou posterior). O código derivado dele deverá manter a GPL.
 
-O arquivo de licença deste repositório será adicionado junto com o código do `tree`, no M1.
+O código do `tree` 2.3.2 está em [`tree/`](tree/), com a licença em [`tree/LICENSE`](tree/LICENSE).
 
 ---
 
