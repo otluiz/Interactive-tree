@@ -498,7 +498,7 @@ Bugs encontrados na versão 2.1.0 (verificar se persistem na atual):
 - ~unix.c:89~: mesmo padrão com ~--metafirst --info -o arquivo~. Visto só na
   leitura.
 
-*** NEXT M0.8 — Mapear tratamento do terminal
+*** DONE M0.8 — Mapear tratamento do terminal
 
 Investigar como o ~tree~ atualmente interage com o terminal.
 
@@ -528,7 +528,32 @@ tmux
 screen
 #+end_example
 
-*** TODO M0.9 — Investigar suporte a mouse
+Resultado (linhas de ~tree-2.1.0~, com patches Debian):
+
+O ~tree~ não controla o terminal: só escreve texto em sequência.
+
+- O único teste é ~isatty(1)~ (~color.c:98~), que desliga as cores quando a
+  saída é redirecionada; ~-C~ força as cores.
+- Não usa ~termios~, ~ioctl~, sinais nem ~curses~, e não lê o tamanho da tela.
+  As únicas sequências de escape são de cor e, com ~-A~, de conectores.
+- Listagem em stdout; mensagens de uso e erros de opção em stderr.
+
+O que o modo interativo precisa acrescentar:
+
+1. abrir ~/dev/tty~ para ler eventos, deixando stdin livre;
+2. modo sem eco e sem espera por Enter (~termios~);
+3. tela alternativa, para não apagar o que estava no terminal;
+4. tamanho da tela (~TIOCGWINSZ~) e redimensionamento (~SIGWINCH~);
+5. restaurar tudo ao sair, também em ~SIGINT~, ~SIGTERM~ e ~SIGHUP~.
+
+Tudo isso funciona só com a libc, sem ~ncurses~: um programa de teste
+descartável cobriu os cinco itens em um terminal simulado, com saída normal,
+Ctrl-C e ~SIGTERM~.
+
+Proposta para ~tree --interactive | less~: se stdout não for um terminal,
+sair com erro em vez de enviar sequências de controle ao outro programa.
+
+*** NEXT M0.9 — Investigar suporte a mouse
 
 Pesquisar as possibilidades de captura de eventos de mouse em
 terminais Unix/Linux.
@@ -721,11 +746,10 @@ Investigar ~xdg-open~ e alternativas.
 
 * Próxima sessão
 
-** NEXT M0.8 — Mapear tratamento do terminal
+** NEXT M0.9 — Investigar suporte a mouse
 
-O único teste de terminal visto até aqui é ~isatty(1)~, em ~color.c:98~.
-Definir o que o modo interativo precisa acrescentar: modo raw, tamanho da
-tela, redimensionamento e restauração do terminal ao sair.
+Rodar o programa de teste em terminais reais: direto, em ~tmux~ e via SSH.
+Verificar movimento sem botão, clique, realce e cor de fundo informada.
 
 * Histórico de commits
 
@@ -812,5 +836,5 @@ não só os cliques. Verificar em M0.9, inclusive em ~tmux~ e via SSH.
 A próxima atividade é:
 
 #+begin_example
-M0.8 — Mapear tratamento do terminal
+M0.9 — Investigar suporte a mouse
 #+end_example
