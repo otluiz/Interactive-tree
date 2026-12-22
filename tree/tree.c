@@ -525,6 +525,11 @@ int main(int argc, char **argv)
 	      else authority = scopy(arg);
 	      break;
 	    }
+	    if (!strcmp("--interactive", argv[i])) {
+	      j = strlen(argv[i])-1;
+	      flag.interactive = (opt_toggle? !flag.interactive : true);
+	      break;
+	    }
 	    if (!strcmp("--opt-toggle", argv[i])) {
 	      j = strlen(argv[i])-1;
 	      opt_toggle = !opt_toggle;
@@ -583,6 +588,23 @@ int main(int argc, char **argv)
   }
   if (p) dirname[p] = NULL;
 
+  /* Must precede setoutput(), which truncates the -o file: */
+  if (flag.interactive && !showversion) {
+    const char *conflict =
+      flag.J? "-J" : flag.X? "-X" : flag.H? "-H" : outfilename? "-o" :
+      flag.N? "-N" : flag.R? "-R" : flag.du? "--du" : flag.prune? "--prune" :
+      flag.matchdirs? "--matchdirs" : flag.condense_singletons? "--condense" :
+      flag.fromfile? "--fromfile or --fromtabfile" : NULL;
+    if (conflict != NULL) {
+      fprintf(stderr,"tree: --interactive cannot be used with %s.\n", conflict);
+      exit(EXIT_FAILURE);
+    }
+    if (!isatty(STDOUT_FILENO)) {
+      fprintf(stderr,"tree: --interactive requires a terminal.\n");
+      exit(EXIT_FAILURE);
+    }
+  }
+
   setoutput(outfilename);
 
   parse_dir_colors();
@@ -620,6 +642,11 @@ int main(int argc, char **argv)
   }
 
   needfulltree = flag.du || flag.prune || flag.matchdirs || flag.fromfile || flag.condense_singletons;
+
+  if (flag.interactive) {
+    fprintf(stderr,"tree: --interactive is not implemented yet.\n");
+    exit(EXIT_FAILURE);
+  }
 
   emit_tree(dirname, needfulltree);
 
@@ -679,7 +706,7 @@ void usage(int n)
 #else
         "\n"
 #endif
-        "\t[\b--\r] [\fdirectory\r \b...\r]\n");
+        "\t[\b--interactive\r] [\b--\r] [\fdirectory\r \b...\r]\n");
 
   if (n < 2) return;
   fancy(stdout,
@@ -761,6 +788,7 @@ void usage(int n)
 	"  \b--fromtabfile\r Reads trees from tab indented files (\b.\r=stdin)\n"
 	"  \b--fflinks\r     Process link information when using \b--fromfile\r.\n"
 	"  \b------- Miscellaneous options -------\r\n"
+	"  \b--interactive\r Browse the tree with the mouse.\n"
 	"  \b--opt-toggle\r  Enable option toggling.\n"
 	"  \b--version\r     Print version and exit.\n"
 	"  \b--help\r        Print usage and this help message and exit.\n"
