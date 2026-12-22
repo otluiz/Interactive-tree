@@ -1,0 +1,93 @@
+#+title: Interactive Tree — Conclusões do M0
+#+date: 2026-12-22
+#+startup: showall
+
+*É viável acrescentar ~--interactive~ ao ~tree~ sem reescrevê-lo.*
+
+A investigação detalhada, com linhas e testes, está em ~BACKLOG.org~ (M0.3 a
+M0.10). Ela foi feita no ~tree~ 2.1.0-1 do Debian Bookworm. Em 2026-12-22 a
+versão atual do upstream era a 2.3.2, na qual o teste principal foi repetido.
+
+* Respostas
+
+1. *Como o ~tree~ processa seus argumentos?*
+   Com um laço manual em ~main()~, sem ~getopt~. Cada opção altera variáveis
+   globais (na 2.3.2, uma ~struct Flags~).
+
+2. *Como ocorre a travessia?*
+   ~listdir()~ lê um diretório por vez com ~read_dir()~, imprime e libera a
+   memória. ~--du~, ~--prune~, ~--matchdirs~ e ~--fromfile~ montam a árvore
+   inteira antes.
+
+3. *Como os nós são representados?*
+   Por ~struct _info~: nome, tipo e metadados. Não há pai, caminho nem
+   estado aberto/fechado.
+
+4. *Como ocorre o rendering?*
+   Por oito callbacks (~struct listingcalls~), um conjunto por formato. O
+   texto é escrito em ~outfile~, um ~FILE *~ global.
+
+5. *Existe separação suficiente entre traversal e rendering?*
+   Sim. As funções que desenham uma linha não leem diretórios e podem ser
+   chamadas em qualquer ordem, desde que ~dirs[]~ seja refeito.
+
+6. *Onde seria introduzido o modo interativo?*
+   Em ~main()~, no lugar da chamada a ~emit_tree()~, com o código novo em um
+   arquivo próprio, ~interactive.c~.
+
+7. *Quais dependências seriam necessárias?*
+   Nenhuma além da libc. ~ncurses~ não é necessária.
+
+8. *Quais riscos técnicos foram identificados?* Ver abaixo.
+
+9. *A abordagem parece viável sem reescrever o ~tree~?*
+   Sim. As funções existentes são usadas sem alteração.
+
+* Evidência
+
+Um programa descartável, com nós próprios sobre ~_info~ e leitura sob
+demanda, produziu com tudo expandido a mesma saída do ~tree~:
+
+| Versão | Listagem normal          | ~--gitignore~            |
+|--------+--------------------------+--------------------------|
+| 2.1.0  | idêntica em 2 diretórios | idêntica em 2 diretórios |
+| 2.3.2  | idêntica em 3 diretórios | idêntica em 1 diretório  |
+
+Mouse, realce, redimensionamento e restauração do terminal foram testados à
+parte, em um terminal real e em ~tmux~ simulado.
+
+* Desenho do protótipo
+
+#+begin_example
+main(): opções
+   |
+   +-- sem --interactive --> emit_tree()      (inalterado)
+   |
+   +-- com --interactive --> interactive.c
+                               |
+                               +-- clique: read_dir() de um diretório
+                               +-- nós próprios: pai, filhos, aberto
+                               +-- desenho: funções de unix.c
+                               +-- terminal: /dev/tty, mouse, tela
+#+end_example
+
+Difere da hipótese inicial em um ponto: a leitura dos diretórios não vem
+antes dos dois renderers. No modo interativo ela acontece a cada clique.
+
+* Riscos
+
+- *Versão de base.* Entre 2.1.0 e 2.3.2 mudaram assinaturas e as opções
+  globais. Um patch para o upstream precisa partir da versão atual.
+- *~.gitignore~.* As regras ficam em uma pilha global; é preciso refazê-la da
+  raiz até o diretório a cada leitura.
+- *Linhas longas.* Precisam ser cortadas na largura da tela, ou os cliques
+  cairiam no nó errado.
+- *Terminal.* Uma falha sem restauração deixaria o terminal inutilizável.
+- *Não testado:* SSH, ~screen~, ~tmux~ em terminal real, ~-l~ e várias raízes.
+- *Aceitação upstream.* O ~tree~ não tem nenhum modo interativo hoje; o
+  mantenedor pode não querer um.
+
+* Licença
+
+O ~tree~ é GPL-2 ou posterior; ~strverscmp.c~ é LGPL-2.1 ou posterior. Um
+fork ou patch publicado precisa manter a GPL.
