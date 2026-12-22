@@ -607,7 +607,7 @@ Decisões para o protótipo:
 
 Pendente: SSH (M5.15), ~tmux~ em terminal real (M5.16) e ~screen~.
 
-*** NEXT M0.10 — Identificar ponto de extensão
+*** DONE M0.10 — Identificar ponto de extensão
 
 Com base nas investigações anteriores, determinar onde a opção
 ~--interactive~ poderia ser introduzida.
@@ -635,7 +635,42 @@ normal renderer     interactive renderer
 Esta arquitetura somente deverá ser adotada após confirmação no código
 real do upstream.
 
-*** TODO M0.11 — Registrar conclusões
+Resultado: hipótese confirmada, com uma diferença. A leitura de diretórios
+não vem antes dos dois renderers: no modo interativo, ela ocorre a cada
+clique.
+
+- Desvio em ~main()~, no lugar da chamada a ~emit_tree()~ (~tree.c:563~ na
+  2.1.0, ~tree.c:624~ na 2.3.2).
+- Código novo em ~interactive.c~, acrescentado a ~OBJS~ no ~Makefile~.
+- ~.gitignore~ sob demanda validado: refazer a pilha da raiz até o diretório
+  antes de cada ~read_dir()~ deu a mesma saída de ~tree --gitignore~.
+
+Combinações de opções (decidido em 2026-12-22):
+
+| Opção                                         | Com ~--interactive~           |
+|-----------------------------------------------+-------------------------------|
+| ~-J~, ~-X~, ~-H~, ~-o~, stdout redirecionado  | erro: não há tela             |
+| ~--du~, ~--prune~, ~--matchdirs~, ~--fromfile~ | erro: exigem a árvore inteira |
+| ~-N~                                          | erro: nomes sem escapes       |
+| ~-R~                                          | erro: só serve para HTML      |
+| ~-L n~                                        | abre ~n~ níveis no início     |
+| sem ~-L~                                      | abre só o primeiro nível      |
+| vários diretórios                             | todos na mesma tela           |
+| demais filtros, metadados, ordenação, cores   | funcionam normalmente         |
+
+Versão atual do upstream: 2.3.2 (2026-03-16),
+~https://gitlab.com/OldManProgrammer/unix-tree~. O teste do M0.6 foi portado
+para ela e a saída continuou idêntica. Mudanças que afetam o projeto:
+
+- opções globais agora em ~struct Flags flag~;
+- ~read_dir()~ e ~push_files()~ com parâmetros diferentes;
+- ~--gitignore~ procura também acima do diretório listado;
+- ~--compress~ altera a largura da indentação, e ~--condense~ exige a árvore
+  inteira;
+- o bug de ~-A -o~ foi corrigido; o de ~--metafirst --info -o~ (~unix.c~)
+  persiste, confirmado por teste nas duas versões.
+
+*** DONE M0.11 — Registrar conclusões
 
 Produzir um documento curto com as conclusões do M0.
 
@@ -654,9 +689,17 @@ Deverá responder:
 Ao concluir, atualizar também o ~README.md~ caso alguma hipótese
 arquitetural tenha sido confirmada ou descartada.
 
+Resultado: ~docs/M0_CONCLUSOES.org~. ~README.md~ atualizado.
+
 ** M1 — Protótipo
 
 Objetivo: produzir o primeiro protótipo executável do modo interativo.
+
+*** NEXT M1.0 — Definir a versão de base
+
+Escolher entre 2.3.2 (atual) e 2.1.0 (Debian Bookworm) e como o código do
+~tree~ entra neste repositório. Recomendação: 2.3.2, porque um patch para o
+upstream precisa partir da versão atual.
 
 *** TODO M1.1 — Criar opção --interactive
 
@@ -782,10 +825,9 @@ Investigar ~xdg-open~ e alternativas.
 
 * Próxima sessão
 
-** NEXT M0.10 — Identificar ponto de extensão
+** NEXT M1.0 — Definir a versão de base
 
-Confirmar o desvio em ~main()~ antes de ~emit_tree()~ (~tree.c:563~) e
-decidir as combinações de opções deixadas em aberto em M0.4 e M0.5.
+M0 concluído: ver ~docs/M0_CONCLUSOES.org~.
 
 * Histórico de commits
 
@@ -872,5 +914,5 @@ não só os cliques. Verificar em M0.9, inclusive em ~tmux~ e via SSH.
 A próxima atividade é:
 
 #+begin_example
-M0.10 — Identificar ponto de extensão
+M1.0 — Definir a versão de base
 #+end_example

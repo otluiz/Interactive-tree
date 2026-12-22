@@ -459,9 +459,9 @@ A hipótese inicial é separar claramente três responsabilidades:
                                   Mouse
 ```
 
-Esta arquitetura é uma **hipótese de investigação**, não uma decisão definitiva.
+O M0 confirmou que esta arquitetura é viável, com uma diferença: no modo interativo, a leitura de cada diretório acontece no momento do clique, e não antes do renderer.
 
-O M0 deverá confirmar como o `tree` atualmente organiza essas responsabilidades.
+Ver [`docs/M0_CONCLUSOES.org`](docs/M0_CONCLUSOES.org).
 
 ---
 
@@ -547,23 +547,18 @@ Algumas decisões serão deliberadamente deixadas para a fase de investigação.
 
 ### Interação
 
-* O clique simples selecionará o elemento?
 * O duplo clique abrirá o arquivo?
-* Um diretório será expandido com clique?
-* Como representar visualmente o elemento selecionado?
+
+Decidido no M0: um clique em um diretório abre ou fecha apenas aquele diretório, um nível por vez; o nome sob o mouse recebe um fundo colorido, como no Emacs.
 
 ### Renderização
 
-* Como preservar a saída tradicional?
-* Como destacar um nó sob o mouse?
-* Como lidar com linhas que ultrapassam a largura do terminal?
+Decidido no M0: sem `--interactive`, a listagem tradicional não é alterada; linhas maiores que a tela são cortadas na largura do terminal.
 
 ### Terminal
 
 * Quais terminais serão suportados?
-* Como detectar suporte a mouse?
-* Como lidar com `tmux`?
-* Como lidar com SSH?
+* Como lidar com SSH e `screen`? (ainda não testados)
 
 ### Arquivos
 
@@ -605,8 +600,8 @@ A expansão/recolhimento e as ações sobre arquivos serão consideradas etapas 
 Estado atual:
 
 ```text
-[M0] Investigação do upstream     ← atual
-[M1] Protótipo                    ☐
+[M0] Investigação do upstream     ✓
+[M1] Protótipo                    ← atual
 [M2] Mouse interaction            ☐
 [M3] Tree state                   ☐
 [M4] File actions                 ☐
@@ -620,7 +615,9 @@ Estado atual:
 
 # 16. Licença
 
-A definição da licença deste repositório deverá ser feita após a investigação da licença do `tree` upstream e da estratégia escolhida para o desenvolvimento do protótipo/fork.
+O `tree` é distribuído sob a GPL, versão 2 ou posterior (`strverscmp.c` sob a LGPL, versão 2.1 ou posterior). O código derivado dele deverá manter a GPL.
+
+O arquivo de licença deste repositório será adicionado junto com o código do `tree`, no M1.
 
 ---
 
