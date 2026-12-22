@@ -362,7 +362,7 @@ Conclusões para ~--interactive~:
   carregar tudo antes?
 - Diretório sem permissão de execução: mostrar um aviso em vez de vazio.
 
-*** NEXT M0.6 — Mapear representação dos nós
+*** DONE M0.6 — Mapear representação dos nós
 
 Investigar como o programa mantém as informações necessárias para
 produzir cada linha da árvore.
@@ -383,7 +383,52 @@ A estrutura acima é apenas uma hipótese de investigação.
 
 Não assumir que essa representação exista no código atual.
 
-*** TODO M0.7 — Mapear rendering/output
+Resultado (linhas de ~tree-2.1.0~, com patches Debian):
+
+A estrutura da hipótese não existe. ~struct _info~ (~tree.h:90~) cobre só
+uma parte:
+
+| Hipótese   | Em ~_info~                                                    |
+|------------+---------------------------------------------------------------|
+| ~name~     | sim                                                           |
+| ~type~     | sim: ~mode~, ~lnkmode~, ~isdir~, ~orphan~                     |
+| ~children~ | parcial: ~child~ só é preenchido quando a árvore é completa   |
+| ~path~     | não: ~listdir()~ monta o caminho durante a travessia          |
+| ~parent~   | não                                                           |
+| ~state~    | não                                                           |
+
+Para produzir uma linha, o ~tree~ usa também estado fora do nó:
+
+- ~dirs[]~ (global) guarda, por nível, se ainda há irmãos (~1~) ou se o nó é
+  o último (~2~). ~indent()~ (~tree.c:1225~) desenha os conectores com ele.
+- as variáveis globais das opções definem metadados e cores.
+
+Atenção: ~stat2info()~ (~tree.c:1393~) devolve um ponteiro para uma variável
+~static~. Com várias raízes, é preciso copiar o resultado.
+
+Proposta para o protótipo: um nó próprio, que aponta para ~_info~ sem
+alterá-la.
+
+#+begin_src c
+struct node {
+  struct _info *info;
+  struct node *parent, *kids;
+  int nkids, last, loaded, open;
+};
+#+end_src
+
+- o caminho é montado subindo por ~parent~;
+- ~dirs[]~ é refeito a partir de ~last~ dos ancestrais, o que permite
+  desenhar qualquer linha, em qualquer ordem;
+- ~loaded~ separado de ~open~ evita reler o diretório ao reabri-lo.
+
+Validado em um teste descartável, com ~read_dir()~, ~indent()~ e
+~unix_printfile()~ sem alterações: totalmente expandida, a árvore saiu
+idêntica à do ~tree --noreport~ em dois diretórios (o maior com 631 linhas).
+Expandir e recolher um diretório também funcionou. O teste não cobriu
+~.gitignore~, ~-l~ nem várias raízes.
+
+*** NEXT M0.7 — Mapear rendering/output
 
 Identificar como a estrutura encontrada durante a travessia é
 transformada na saída textual.
@@ -630,10 +675,13 @@ Investigar ~xdg-open~ e alternativas.
 
 * Próxima sessão
 
-** NEXT M0.6 — Mapear representação dos nós
+** NEXT M0.7 — Mapear rendering/output
 
-Partir de ~struct _info~ (~tree.h:90~) e do que M0.3 e M0.5 já registraram.
-Definir o que falta: pai, caminho e estado expandido.
+Partir de ~unix.c~, ~indent()~ (~tree.c:1225~), ~printit()~ (~tree.c:1314~) e
+~color()~ (~color.c:217~).
+
+Verificar: com ~-A -o arquivo~, ~indent()~ escreve parte da indentação em
+stdout em vez do arquivo (~tree.c:1234~).
 
 * Histórico de commits
 
@@ -695,5 +743,5 @@ reestruturação significativa.
 A próxima atividade é:
 
 #+begin_example
-M0.6 — Mapear representação dos nós
+M0.7 — Mapear rendering/output
 #+end_example
