@@ -635,6 +635,10 @@ normal renderer     interactive renderer
 Esta arquitetura somente deverá ser adotada após confirmação no código
 real do upstream.
 
+Depois da confirmação, a versão modificada será usada no dia a dia no
+computador de Othon, com rollback e registro em log, antes de ser submetida
+ao mantenedor do upstream (ver M5.17).
+
 Resultado: hipótese confirmada, com uma diferença. A leitura de diretórios
 não vem antes dos dois renderers: no modo interativo, ela ocorre a cada
 clique.
@@ -789,6 +793,22 @@ Investigar ~xdg-open~ e alternativas.
 
 *** TODO M5.16 — tmux
 
+*** TODO M5.17 — Uso local em produção
+
+Usar a versão modificada como o ~tree~ do dia a dia e registrar o resultado.
+
+- [ ] Instalar em =~/.local/bin/tree=, sem tocar em ~/usr/bin/tree~, que
+  pertence ao pacote Debian
+- [ ] Conferir com ~type -a tree~ qual versão é executada
+- [ ] Testar o rollback: remover =~/.local/bin/tree= e confirmar que o
+  ~tree~ do Debian volta a ser usado
+- [ ] Criar ~docs/LOG_USO.org~ e registrar cada ocorrência
+- [ ] Resumir o log para a proposta ao upstream (M7.1)
+
+Cada entrada do log: data, commit em uso, terminal, comando, o que se
+esperava, o que aconteceu e a correção, se houver. Não incluir nomes de
+arquivos ou diretórios pessoais.
+
 ** M6 — Avaliação arquitetural
 
 *** TODO M6.1 — Avaliar impacto no código original
@@ -908,6 +928,12 @@ do Emacs (valores conferidos no Emacs 30.1):
 
 Exige que o terminal informe o movimento do mouse sem botão pressionado, e
 não só os cliques. Verificar em M0.9, inclusive em ~tmux~ e via SSH.
+
+** Decisão — uso local antes da submissão (2026-12-22)
+
+A versão modificada será usada localmente, em paralelo ao ~tree~ do Debian,
+que fica intacto e serve de rollback. O log desse uso acompanhará a proposta
+ao mantenedor do upstream. Tarefa: M5.17.
 
 * Próxima atividade
 
