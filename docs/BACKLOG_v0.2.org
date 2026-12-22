@@ -1,0 +1,563 @@
+#+title: Interactive Tree — Backlog
+#+author: Othon Luiz
+#+date: 2026-08-20
+#+startup: overview
+#+todo: TODO NEXT DOING BLOCKED | DONE WONTFIX
+
+* Objetivo
+
+Este documento acompanha a evolução técnica do projeto Interactive Tree.
+
+O backlog deve permanecer atualizado durante o desenvolvimento, registrando:
+
+- atividades planejadas;
+- investigações realizadas;
+- decisões técnicas;
+- descobertas relevantes;
+- commits associados às atividades;
+- estado atual de cada milestone.
+
+O ~README.md~ apresenta o projeto de forma estável.
+Este documento funciona como registro de desenvolvimento.
+
+* Convenções
+
+Estados utilizados:
+
+- TODO :: atividade ainda não iniciada
+- NEXT :: próxima atividade a ser executada
+- DOING :: atividade em andamento
+- BLOCKED :: atividade bloqueada
+- DONE :: atividade concluída
+- WONTFIX :: atividade descartada
+
+O estado da tarefa deve ser colocado no próprio heading, por exemplo:
+
+#+begin_example
+*** NEXT M0.3 — Mapear estrutura do projeto
+*** DONE M0.2 — Obter código-fonte
+#+end_example
+
+Quando uma atividade produzir uma alteração significativa no repositório,
+registrar o commit correspondente no item.
+
+** Org-mode / Folding
+
+O backlog usa a hierarquia de headings do Org-mode para representar
+milestones e tarefas.
+
+Com ~#+STARTUP: overview~, o arquivo abre inicialmente recolhido.
+
+- ~TAB~ sobre um heading :: abre/fecha o conteúdo daquele heading.
+- ~SHIFT-TAB~ :: alterna o folding global.
+- ~C-c C-t~ :: alterna o estado TODO da tarefa.
+- ~C-c C-c~ sobre checkbox :: marca/desmarca o item.
+
+É importante manter todas as tarefas de um milestone no mesmo nível
+hierárquico. Assim, ~M0.1~, ~M0.2~, ~M0.3~, etc. são irmãos dentro de
+~M0~; o folding de cada tarefa controla somente seu próprio conteúdo.
+
+* Milestones
+
+** M0 — Investigação do upstream
+
+Objetivo: compreender a implementação atual do ~tree~ antes de modificar
+seu código.
+
+*** DONE M0.0 — Preparar repositório
+
+- [X] Criar repositório local
+- [X] Criar ~README.md~
+- [X] Criar ~.gitignore~
+- [X] Inicializar Git
+- [X] Renomear branch para ~main~
+- [X] Criar primeiro commit
+- [X] Criar repositório no GitHub
+- [X] Configurar ~origin~
+- [X] Publicar ~main~
+
+Commit inicial:
+
+#+begin_example
+6904119 docs: initialize project with README and roadmap
+#+end_example
+
+*** DONE M0.1 — Identificar versão e origem do tree
+
+Investigar a versão do ~tree~ instalada no sistema e identificar
+a origem upstream correspondente.
+
+Investigar:
+
+- versão instalada;
+- pacote Debian utilizado;
+- origem do código-fonte;
+- versão upstream;
+- histórico de releases;
+- repositório oficial.
+
+Comandos iniciais:
+
+#+begin_src sh
+which tree
+tree --version
+apt policy tree
+apt source tree
+#+end_src
+
+Resultado:
+
+- executável: ~/usr/bin/tree~
+- upstream: ~tree 2.1.0~
+- Debian: ~2.1.0-1~
+- distribuição: Debian Bookworm
+- origem do pacote: ~bookworm/main~
+- packaging Debian:
+  ~https://salsa.debian.org/debian/tree-packaging.git~
+
+*** DONE M0.2 — Obter código-fonte
+
+- [X] Obter código-fonte com ~apt source tree~
+- [X] Identificar versão upstream
+- [X] Identificar versão Debian
+- [X] Identificar patches Debian
+- [X] Inspecionar estrutura inicial
+
+Resultado:
+
+- upstream: ~tree 2.1.0~
+- Debian: ~2.1.0-1~
+- código extraído: ~tree-2.1.0~
+- patches: ~manpage~, ~speling~
+
+Estrutura inicial identificada:
+
+#+begin_example
+tree.c
+tree.h
+file.c
+list.c
+filter.c
+hash.c
+color.c
+info.c
+unix.c
+html.c
+json.c
+xml.c
+#+end_example
+
+Observação:
+
+~tree.c~ concentra uma quantidade significativa da implementação.
+O ~main()~ também seleciona diferentes conjuntos de callbacks para as
+modalidades de saída tradicional, JSON, XML e HTML.
+
+Essa estrutura deverá ser investigada antes de definir o ponto de extensão
+do modo ~--interactive~.
+
+Commit:
+
+#+begin_example
+???????? docs: record tree 2.1.0 source investigation
+#+end_example
+
+*** NEXT M0.3 — Mapear estrutura do projeto
+
+Investigar ~tree.h~ antes de aprofundar ~tree.c~.
+
+Objetivo:
+
+- identificar as estruturas de dados;
+- identificar ~struct _info~;
+- identificar ~struct listingcalls~;
+- entender a relação entre ~tree.c~ e os módulos de saída;
+- determinar como a árvore é construída e entregue aos diferentes
+  mecanismos de saída.
+
+Comandos iniciais:
+
+#+begin_src sh
+grep -nE 'struct|typedef|listingcalls|_info' tree-2.1.0/tree.h
+#+end_src
+
+*** TODO M0.4 — Mapear argument parsing
+
+Identificar como os argumentos da linha de comando são processados.
+
+Investigar:
+
+- ~main()~;
+- parsing de opções;
+- opções longas;
+- opções curtas;
+- estruturas utilizadas;
+- pontos onde uma nova opção poderia ser registrada.
+
+Objetivo:
+
+Determinar o impacto de adicionar:
+
+#+begin_src sh
+tree --interactive
+#+end_src
+
+*** TODO M0.5 — Mapear tree traversal
+
+Identificar como o ~tree~ percorre o sistema de arquivos.
+
+Investigar:
+
+- descoberta de diretórios;
+- descoberta de arquivos;
+- ordenação;
+- profundidade;
+- ~-L~;
+- ~-d~;
+- ~--dirsfirst~;
+- symlinks;
+- permissões;
+- filtros.
+
+Objetivo:
+
+Determinar qual estrutura representa cada nó durante a travessia.
+
+*** TODO M0.6 — Mapear representação dos nós
+
+Investigar como o programa mantém as informações necessárias para
+produzir cada linha da árvore.
+
+Precisamos descobrir se existe uma estrutura equivalente a:
+
+#+begin_example
+Node
+├── path
+├── name
+├── type
+├── parent
+├── children
+└── state
+#+end_example
+
+A estrutura acima é apenas uma hipótese de investigação.
+
+Não assumir que essa representação exista no código atual.
+
+*** TODO M0.7 — Mapear rendering/output
+
+Identificar como a estrutura encontrada durante a travessia é
+transformada na saída textual.
+
+Investigar:
+
+- desenho dos conectores;
+- indentação;
+- caracteres ~├──~, ~└──~, ~│~;
+- cores;
+- permissões;
+- tamanhos;
+- links;
+- diferentes formatos de saída;
+- HTML;
+- XML;
+- JSON, caso exista na versão investigada.
+
+Objetivo principal:
+
+Identificar se o rendering está suficientemente separado da
+travessia para permitir um renderer interativo.
+
+*** TODO M0.8 — Mapear tratamento do terminal
+
+Investigar como o ~tree~ atualmente interage com o terminal.
+
+Verificar:
+
+- stdout;
+- stderr;
+- terminal interativo;
+- tamanho da tela;
+- controle de cursor;
+- sequências ANSI;
+- cores;
+- TTY;
+- redirecionamento da saída.
+
+Investigar também o impacto potencial de:
+
+#+begin_example
+tree --interactive | less
+#+end_example
+
+e da execução através de:
+
+#+begin_example
+ssh
+tmux
+screen
+#+end_example
+
+*** TODO M0.9 — Investigar suporte a mouse
+
+Pesquisar as possibilidades de captura de eventos de mouse em
+terminais Unix/Linux.
+
+Investigar:
+
+- mouse reporting;
+- sequências de escape;
+- terminal capabilities;
+- suporte em terminais modernos;
+- comportamento em ~tmux~;
+- comportamento via SSH.
+
+Objetivo:
+
+Determinar a camada mínima necessária para implementar a interação.
+
+*** TODO M0.10 — Identificar ponto de extensão
+
+Com base nas investigações anteriores, determinar onde a opção
+~--interactive~ poderia ser introduzida.
+
+Hipótese inicial:
+
+#+begin_example
+argument parsing
+       |
+       v
+tree traversal
+       |
+       v
+tree representation
+       |
+       +------------------+
+       |                  |
+       v                  v
+normal renderer     interactive renderer
+                          |
+                          v
+                        mouse
+#+end_example
+
+Esta arquitetura somente deverá ser adotada após confirmação no código
+real do upstream.
+
+*** TODO M0.11 — Registrar conclusões
+
+Produzir um documento curto com as conclusões do M0.
+
+Deverá responder:
+
+1. Como o ~tree~ processa seus argumentos?
+2. Como ocorre a travessia?
+3. Como os nós são representados?
+4. Como ocorre o rendering?
+5. Existe separação suficiente entre traversal e rendering?
+6. Onde seria introduzido o modo interativo?
+7. Quais dependências seriam necessárias?
+8. Quais riscos técnicos foram identificados?
+9. A abordagem parece viável sem reescrever o ~tree~?
+
+Ao concluir, atualizar também o ~README.md~ caso alguma hipótese
+arquitetural tenha sido confirmada ou descartada.
+
+** M1 — Protótipo
+
+Objetivo: produzir o primeiro protótipo executável do modo interativo.
+
+*** TODO M1.1 — Criar opção --interactive
+
+*** TODO M1.2 — Implementar renderer interativo mínimo
+
+*** TODO M1.3 — Renderizar árvore em modo interativo
+
+*** TODO M1.4 — Identificar coordenadas dos nós
+
+*** TODO M1.5 — Associar coordenada ao path real
+
+** M2 — Interação com o mouse
+
+*** TODO M2.1 — Detectar movimento do mouse
+
+*** TODO M2.2 — Identificar nó sob o cursor
+
+*** TODO M2.3 — Implementar seleção
+
+*** TODO M2.4 — Implementar clique
+
+*** TODO M2.5 — Avaliar duplo clique
+
+** M3 — Estado da árvore
+
+*** TODO M3.1 — Estado expandido/recolhido
+
+Representação conceitual:
+
+#+begin_example
+▾ directory/
+├── file
+└── file
+
+▸ directory/
+#+end_example
+
+*** TODO M3.2 — Expandir diretório com mouse
+
+*** TODO M3.3 — Recolher diretório com mouse
+
+*** TODO M3.4 — Preservar estado durante redraw
+
+** M4 — Ações
+
+*** TODO M4.1 — Abrir arquivo
+
+*** TODO M4.2 — Abrir/navegar diretório
+
+*** TODO M4.3 — Definir mecanismo de abertura
+
+Investigar ~xdg-open~ e alternativas.
+
+*** TODO M4.4 — Evitar acoplamento a aplicações específicas
+
+** M5 — Compatibilidade e testes
+
+*** TODO M5.1 — Terminal pequeno
+
+*** TODO M5.2 — Terminal grande
+
+*** TODO M5.3 — Redimensionamento
+
+*** TODO M5.4 — Diretório vazio
+
+*** TODO M5.5 — Milhares de arquivos
+
+*** TODO M5.6 — Nomes com espaços
+
+*** TODO M5.7 — Unicode
+
+*** TODO M5.8 — Symlinks
+
+*** TODO M5.9 — Permissões
+
+*** TODO M5.10 — Opção -L
+
+*** TODO M5.11 — Opção -d
+
+*** TODO M5.12 — Opção --dirsfirst
+
+*** TODO M5.13 — Opção --gitignore
+
+*** TODO M5.14 — Redirecionamento
+
+*** TODO M5.15 — SSH
+
+*** TODO M5.16 — tmux
+
+** M6 — Avaliação arquitetural
+
+*** TODO M6.1 — Avaliar impacto no código original
+
+*** TODO M6.2 — Avaliar dependências
+
+*** TODO M6.3 — Avaliar portabilidade
+
+*** TODO M6.4 — Avaliar manutenção
+
+*** TODO M6.5 — Avaliar possibilidade de upstream
+
+** M7 — Upstream
+
+*** TODO M7.1 — Preparar documentação da proposta
+
+*** TODO M7.2 — Criar issue/proposal
+
+*** TODO M7.3 — Discutir arquitetura
+
+*** TODO M7.4 — Refinar implementação
+
+*** TODO M7.5 — Preparar patch
+
+*** TODO M7.6 — Submeter upstream
+
+** M8 — Debian
+
+*** TODO M8.1 — Avaliar integração Debian
+
+*** TODO M8.2 — Acompanhar eventual inclusão upstream
+
+*** TODO M8.3 — Avaliar impacto no pacote Debian
+
+* Próxima sessão
+
+** NEXT M0.3 — Mapear estrutura do projeto
+
+Investigar ~tree.h~ antes de aprofundar ~tree.c~.
+
+#+begin_src sh
+grep -nE 'struct|typedef|listingcalls|_info' tree-2.1.0/tree.h
+#+end_src
+
+* Histórico de commits
+
+** 2026-08-20
+
+*** 6904119 — docs: initialize project with README and roadmap
+
+Estado inicial do projeto.
+
+Incluído:
+
+- ~README.md~
+- ~.gitignore~
+- estrutura inicial do repositório;
+- roadmap M0–M8.
+
+Branch:
+
+#+begin_example
+main
+#+end_example
+
+Remote:
+
+#+begin_example
+origin
+#+end_example
+
+GitHub:
+
+#+begin_example
+otluiz/Interactive-tree
+#+end_example
+
+* Registro de decisões
+
+Decisões técnicas relevantes deverão ser registradas nesta seção ou,
+quando a decisão justificar um documento próprio, em um ADR.
+
+** Decisão inicial — preservar o comportamento tradicional
+
+O comando sem ~--interactive~ deverá manter o comportamento tradicional
+do ~tree~.
+
+** Decisão inicial — mouse como mecanismo principal
+
+A interação por mouse é o requisito central do projeto.
+
+Navegação por teclado poderá ser considerada posteriormente, mas não
+faz parte do escopo inicial.
+
+** Decisão inicial — investigar antes de reescrever
+
+O código upstream deverá ser investigado antes de qualquer decisão de
+reestruturação significativa.
+
+* Próxima atividade
+
+A próxima atividade é:
+
+#+begin_example
+M0.3 — Mapear estrutura do projeto
+#+end_example
