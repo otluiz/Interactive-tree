@@ -235,7 +235,7 @@ Riscos:
   um diretório sob demanda exige refazer a pilha dos ancestrais.
 - ~free_dir()~ (~tree.c:1083~) não libera ~child~, ~err~ nem ~comment~.
 
-*** NEXT M0.4 — Mapear argument parsing
+*** DONE M0.4 — Mapear argument parsing
 
 Identificar como os argumentos da linha de comando são processados.
 
@@ -256,7 +256,46 @@ Determinar o impacto de adicionar:
 tree --interactive
 #+end_src
 
-*** TODO M0.5 — Mapear tree traversal
+Resultado (linhas de ~tree-2.1.0/tree.c~, com patches Debian):
+
+- O parsing é manual, sem ~getopt~: um laço em ~main()~ (~189-526~) percorre
+  ~argv~ e um ~switch~ trata cada letra. Opções curtas podem ser agrupadas
+  (~-aL 1~).
+- Opções longas ficam no ~case '-'~ (~351-512~): ~strcmp~ para as que não
+  recebem valor e ~long_arg()~ (~96~) para as que recebem.
+- Não há tabela de opções nem struct de configuração. Cada opção altera
+  variáveis globais (~28-55~), que os outros arquivos leem com ~extern~.
+- Opções e diretórios podem vir em qualquer ordem; ~--~ encerra as opções.
+- ~-X~, ~-J~ e ~-H~ trocam o ~lc~ no próprio ~switch~: vale a última.
+- Depois do laço (~527-561~): saída, cores, diretório padrão ~.~, ordenação e
+  ~needfulltree~. Só então ~emit_tree()~ (~563~).
+
+Pontos a alterar para ~--interactive~:
+
+1. declarar a variável global (~33~);
+2. reconhecer a opção com ~strcmp~, junto de ~--fflinks~ (~503~);
+3. desviar antes de ~emit_tree()~ (~563~);
+4. documentar em ~usage()~ (~599~) e em ~doc/tree.1~.
+
+Os itens 1 a 3 foram testados em uma cópia temporária: a opção é aceita em
+qualquer posição, e a saída sem ela ficou idêntica à original nos casos
+testados (padrão, ~-J~, ~-X~, ~-H~, ~-a --du~ e ~-C -L 1~).
+
+Decisões em aberto, combinações com ~--interactive~:
+
+- ~-J~, ~-X~, ~-H~ e ~-o~: não fazem sentido juntas; rejeitar com erro?
+- ~STDDATA_FD~ no ambiente ativa JSON sem opção explícita (~166-182~).
+- ~--fromfile~ com ~.~ lê de stdin, que também seria a entrada do terminal.
+- saída que não é um terminal: erro ou listagem tradicional? (ver M0.8)
+- ~-L~: limite fixo ou apenas profundidade aberta no início?
+- vários diretórios na linha de comando: várias raízes na mesma tela?
+
+Observação:
+
+~long_arg()~ compara só o prefixo: ~--sortfoo size~ é aceito como
+~--sort size~. Nenhum prefixo existente conflita com ~--interactive~.
+
+*** NEXT M0.5 — Mapear tree traversal
 
 Identificar como o ~tree~ percorre o sistema de arquivos.
 
@@ -545,12 +584,14 @@ Investigar ~xdg-open~ e alternativas.
 
 * Próxima sessão
 
-** NEXT M0.4 — Mapear argument parsing
+** NEXT M0.5 — Mapear tree traversal
 
-Investigar ~main()~ (~tree.c:122~) e ~long_arg()~ (~tree.c:96~).
+Investigar ~read_dir()~ (~tree.c:806~), ~getinfo()~ (~tree.c:714~) e
+~listdir()~ (~list.c:137~).
 
 #+begin_src sh
-sed -n '96,568p' tree-2.1.0/tree.c
+sed -n '714,993p' tree-2.1.0/tree.c
+sed -n '137,261p' tree-2.1.0/list.c
 #+end_src
 
 * Histórico de commits
@@ -613,5 +654,5 @@ reestruturação significativa.
 A próxima atividade é:
 
 #+begin_example
-M0.4 — Mapear argument parsing
+M0.5 — Mapear tree traversal
 #+end_example
