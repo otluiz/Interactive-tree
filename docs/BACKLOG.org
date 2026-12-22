@@ -1,8 +1,8 @@
 #+title: Interactive Tree — Backlog
 #+author: Othon Luiz
 #+date: 2026-08-20
-#+STARTUP: overview
-#+TODO: TODO NEXT DOING BLOCKED | DONE WONTFIX
+#+startup: overview
+#+todo: TODO NEXT DOING BLOCKED | DONE WONTFIX
 
 * Objetivo
 
@@ -10,12 +10,12 @@ Este documento acompanha a evolução técnica do projeto Interactive Tree.
 
 O backlog deve permanecer atualizado durante o desenvolvimento, registrando:
 
-* atividades planejadas;
-* investigações realizadas;
-* decisões técnicas;
-* descobertas relevantes;
-* commits associados às atividades;
-* estado atual de cada milestone.
+- atividades planejadas;
+- investigações realizadas;
+- decisões técnicas;
+- descobertas relevantes;
+- commits associados às atividades;
+- estado atual de cada milestone.
 
 O ~README.md~ apresenta o projeto de forma estável.
 Este documento funciona como registro de desenvolvimento.
@@ -24,25 +24,40 @@ Este documento funciona como registro de desenvolvimento.
 
 Estados utilizados:
 
-* TODO :: atividade ainda não iniciada
-* NEXT :: próxima atividade a ser executada
-* DOING :: atividade em andamento
-* DONE :: atividade concluída
-* BLOCKED :: atividade bloqueada
-* WONTFIX :: atividade descartada
+- TODO :: atividade ainda não iniciada
+- NEXT :: próxima atividade a ser executada
+- DOING :: atividade em andamento
+- BLOCKED :: atividade bloqueada
+- DONE :: atividade concluída
+- WONTFIX :: atividade descartada
+
+O estado da tarefa deve ser colocado no próprio heading, por exemplo:
+
+#+begin_example
+*** NEXT M0.3 — Mapear estrutura do projeto
+*** DONE M0.2 — Obter código-fonte
+#+end_example
 
 Quando uma atividade produzir uma alteração significativa no repositório,
 registrar o commit correspondente no item.
 
-Exemplo:
+** Org-mode / Folding
 
-#+begin_example
+O backlog usa a hierarquia de headings do Org-mode para representar
+milestones e tarefas.
 
-* DONE M0.2 Obter código-fonte upstream
-  Commit: abc1234
-  #+end_example
+Com ~#+STARTUP: overview~, o arquivo abre inicialmente recolhido.
 
-- Milestones
+- ~TAB~ sobre um heading :: abre/fecha o conteúdo daquele heading.
+- ~SHIFT-TAB~ :: alterna o folding global.
+- ~C-c C-t~ :: alterna o estado TODO da tarefa.
+- ~C-c C-c~ sobre checkbox :: marca/desmarca o item.
+
+É importante manter todas as tarefas de um milestone no mesmo nível
+hierárquico. Assim, ~M0.1~, ~M0.2~, ~M0.3~, etc. são irmãos dentro de
+~M0~; o folding de cada tarefa controla somente seu próprio conteúdo.
+
+* Milestones
 
 ** M0 — Investigação do upstream
 
@@ -51,15 +66,15 @@ seu código.
 
 *** DONE M0.0 — Preparar repositório
 
-* [x] Criar repositório local
-* [x] Criar ~README.md~
-* [x] Criar ~.gitignore~
-* [x] Inicializar Git
-* [x] Renomear branch para ~main~
-* [x] Criar primeiro commit
-* [x] Criar repositório no GitHub
-* [x] Configurar ~origin~
-* [x] Publicar ~main~
+- [X] Criar repositório local
+- [X] Criar ~README.md~
+- [X] Criar ~.gitignore~
+- [X] Inicializar Git
+- [X] Renomear branch para ~main~
+- [X] Criar primeiro commit
+- [X] Criar repositório no GitHub
+- [X] Configurar ~origin~
+- [X] Publicar ~main~
 
 Commit inicial:
 
@@ -67,19 +82,19 @@ Commit inicial:
 6904119 docs: initialize project with README and roadmap
 #+end_example
 
-*** DONE NEXT M0.1 — Identificar versão e origem do tree
+*** DONE M0.1 — Identificar versão e origem do tree
 
 Investigar a versão do ~tree~ instalada no sistema e identificar
 a origem upstream correspondente.
 
 Investigar:
 
-* versão instalada;
-* pacote Debian utilizado;
-* origem do código-fonte;
-* versão upstream;
-* histórico de releases;
-* repositório oficial.
+- versão instalada;
+- pacote Debian utilizado;
+- origem do código-fonte;
+- versão upstream;
+- histórico de releases;
+- repositório oficial.
 
 Comandos iniciais:
 
@@ -90,9 +105,19 @@ apt policy tree
 apt source tree
 #+end_src
 
+Resultado:
+
+- executável: ~/usr/bin/tree~
+- upstream: ~tree 2.1.0~
+- Debian: ~2.1.0-1~
+- distribuição: Debian Bookworm
+- origem do pacote: ~bookworm/main~
+- packaging Debian:
+  ~https://salsa.debian.org/debian/tree-packaging.git~
+
 *** DONE M0.2 — Obter código-fonte
 
-- [X] Obter código-fonte com =apt source tree=
+- [X] Obter código-fonte com ~apt source tree~
 - [X] Identificar versão upstream
 - [X] Identificar versão Debian
 - [X] Identificar patches Debian
@@ -100,25 +125,53 @@ apt source tree
 
 Resultado:
 
-- upstream: =tree 2.1.0=
-- Debian: =2.1.0-1=
-- patches: =manpage=, =speling=
+- upstream: ~tree 2.1.0~
+- Debian: ~2.1.0-1~
+- código extraído: ~tree-2.1.0~
+- patches: ~manpage~, ~speling~
+
+Estrutura inicial identificada:
+
+#+begin_example
+tree.c
+tree.h
+file.c
+list.c
+filter.c
+hash.c
+color.c
+info.c
+unix.c
+html.c
+json.c
+xml.c
+#+end_example
+
+Observação:
+
+~tree.c~ concentra uma quantidade significativa da implementação.
+O ~main()~ também seleciona diferentes conjuntos de callbacks para as
+modalidades de saída tradicional, JSON, XML e HTML.
+
+Essa estrutura deverá ser investigada antes de definir o ponto de extensão
+do modo ~--interactive~.
 
 Commit:
-=???????? docs: record tree 2.1.0 source investigation=.
 
-* PRÓXIMA SESSÃO
+#+begin_example
+3b45f40 docs: record tree 2.1.0 source investigation
+#+end_example
 
-** NEXT M0.3 — Mapear estrutura do projeto
+*** NEXT M0.3 — Mapear estrutura do projeto
 
-Investigar =tree.h= antes de aprofundar =tree.c=.
+Investigar ~tree.h~ antes de aprofundar ~tree.c~.
 
 Objetivo:
 
 - identificar as estruturas de dados;
-- identificar =struct _info=;
-- identificar =struct listingcalls=;
-- entender a relação entre =tree.c= e os módulos de saída;
+- identificar ~struct _info~;
+- identificar ~struct listingcalls~;
+- entender a relação entre ~tree.c~ e os módulos de saída;
 - determinar como a árvore é construída e entregue aos diferentes
   mecanismos de saída.
 
@@ -134,12 +187,12 @@ Identificar como os argumentos da linha de comando são processados.
 
 Investigar:
 
-* ~main()~;
-* parsing de opções;
-* opções longas;
-* opções curtas;
-* estruturas utilizadas;
-* pontos onde uma nova opção poderia ser registrada.
+- ~main()~;
+- parsing de opções;
+- opções longas;
+- opções curtas;
+- estruturas utilizadas;
+- pontos onde uma nova opção poderia ser registrada.
 
 Objetivo:
 
@@ -155,16 +208,16 @@ Identificar como o ~tree~ percorre o sistema de arquivos.
 
 Investigar:
 
-* descoberta de diretórios;
-* descoberta de arquivos;
-* ordenação;
-* profundidade;
-* ~-L~;
-* ~-d~;
-* ~--dirsfirst~;
-* symlinks;
-* permissões;
-* filtros.
+- descoberta de diretórios;
+- descoberta de arquivos;
+- ordenação;
+- profundidade;
+- ~-L~;
+- ~-d~;
+- ~--dirsfirst~;
+- symlinks;
+- permissões;
+- filtros.
 
 Objetivo:
 
@@ -198,17 +251,17 @@ transformada na saída textual.
 
 Investigar:
 
-* desenho dos conectores;
-* indentação;
-* caracteres ~├──~, ~└──~, ~│~;
-* cores;
-* permissões;
-* tamanhos;
-* links;
-* diferentes formatos de saída;
-* HTML;
-* XML;
-* JSON, caso exista na versão investigada.
+- desenho dos conectores;
+- indentação;
+- caracteres ~├──~, ~└──~, ~│~;
+- cores;
+- permissões;
+- tamanhos;
+- links;
+- diferentes formatos de saída;
+- HTML;
+- XML;
+- JSON, caso exista na versão investigada.
 
 Objetivo principal:
 
@@ -221,15 +274,15 @@ Investigar como o ~tree~ atualmente interage com o terminal.
 
 Verificar:
 
-* stdout;
-* stderr;
-* terminal interativo;
-* tamanho da tela;
-* controle de cursor;
-* sequências ANSI;
-* cores;
-* TTY;
-* redirecionamento da saída.
+- stdout;
+- stderr;
+- terminal interativo;
+- tamanho da tela;
+- controle de cursor;
+- sequências ANSI;
+- cores;
+- TTY;
+- redirecionamento da saída.
 
 Investigar também o impacto potencial de:
 
@@ -252,12 +305,12 @@ terminais Unix/Linux.
 
 Investigar:
 
-* mouse reporting;
-* sequências de escape;
-* terminal capabilities;
-* suporte em terminais modernos;
-* comportamento em ~tmux~;
-* comportamento via SSH.
+- mouse reporting;
+- sequências de escape;
+- terminal capabilities;
+- suporte em terminais modernos;
+- comportamento em ~tmux~;
+- comportamento via SSH.
 
 Objetivo:
 
@@ -272,20 +325,20 @@ Hipótese inicial:
 
 #+begin_example
 argument parsing
-|
-v
+       |
+       v
 tree traversal
-|
-v
+       |
+       v
 tree representation
-|
-+------------------+
-|                  |
-v                  v
+       |
+       +------------------+
+       |                  |
+       v                  v
 normal renderer     interactive renderer
-|
-v
-mouse
+                          |
+                          v
+                        mouse
 #+end_example
 
 Esta arquitetura somente deverá ser adotada após confirmação no código
@@ -310,35 +363,35 @@ Deverá responder:
 Ao concluir, atualizar também o ~README.md~ caso alguma hipótese
 arquitetural tenha sido confirmada ou descartada.
 
-* M1 — Protótipo
+** M1 — Protótipo
 
 Objetivo: produzir o primeiro protótipo executável do modo interativo.
 
-** TODO M1.1 — Criar opção --interactive
+*** TODO M1.1 — Criar opção --interactive
 
-** TODO M1.2 — Implementar renderer interativo mínimo
+*** TODO M1.2 — Implementar renderer interativo mínimo
 
-** TODO M1.3 — Renderizar árvore em modo interativo
+*** TODO M1.3 — Renderizar árvore em modo interativo
 
-** TODO M1.4 — Identificar coordenadas dos nós
+*** TODO M1.4 — Identificar coordenadas dos nós
 
-** TODO M1.5 — Associar coordenada ao path real
+*** TODO M1.5 — Associar coordenada ao path real
 
-* M2 — Interação com o mouse
+** M2 — Interação com o mouse
 
-** TODO M2.1 — Detectar movimento do mouse
+*** TODO M2.1 — Detectar movimento do mouse
 
-** TODO M2.2 — Identificar nó sob o cursor
+*** TODO M2.2 — Identificar nó sob o cursor
 
-** TODO M2.3 — Implementar seleção
+*** TODO M2.3 — Implementar seleção
 
-** TODO M2.4 — Implementar clique
+*** TODO M2.4 — Implementar clique
 
-** TODO M2.5 — Avaliar duplo clique
+*** TODO M2.5 — Avaliar duplo clique
 
-* M3 — Estado da árvore
+** M3 — Estado da árvore
 
-** TODO M3.1 — Estado expandido/recolhido
+*** TODO M3.1 — Estado expandido/recolhido
 
 Representação conceitual:
 
@@ -350,91 +403,101 @@ Representação conceitual:
 ▸ directory/
 #+end_example
 
-** TODO M3.2 — Expandir diretório com mouse
+*** TODO M3.2 — Expandir diretório com mouse
 
-** TODO M3.3 — Recolher diretório com mouse
+*** TODO M3.3 — Recolher diretório com mouse
 
-** TODO M3.4 — Preservar estado durante redraw
+*** TODO M3.4 — Preservar estado durante redraw
 
-* M4 — Ações
+** M4 — Ações
 
-** TODO M4.1 — Abrir arquivo
+*** TODO M4.1 — Abrir arquivo
 
-** TODO M4.2 — Abrir/navegar diretório
+*** TODO M4.2 — Abrir/navegar diretório
 
-** TODO M4.3 — Definir mecanismo de abertura
+*** TODO M4.3 — Definir mecanismo de abertura
 
 Investigar ~xdg-open~ e alternativas.
 
-** TODO M4.4 — Evitar acoplamento a aplicações específicas
+*** TODO M4.4 — Evitar acoplamento a aplicações específicas
 
-* M5 — Compatibilidade e testes
+** M5 — Compatibilidade e testes
 
-** TODO M5.1 — Terminal pequeno
+*** TODO M5.1 — Terminal pequeno
 
-** TODO M5.2 — Terminal grande
+*** TODO M5.2 — Terminal grande
 
-** TODO M5.3 — Redimensionamento
+*** TODO M5.3 — Redimensionamento
 
-** TODO M5.4 — Diretório vazio
+*** TODO M5.4 — Diretório vazio
 
-** TODO M5.5 — Milhares de arquivos
+*** TODO M5.5 — Milhares de arquivos
 
-** TODO M5.6 — Nomes com espaços
+*** TODO M5.6 — Nomes com espaços
 
-** TODO M5.7 — Unicode
+*** TODO M5.7 — Unicode
 
-** TODO M5.8 — Symlinks
+*** TODO M5.8 — Symlinks
 
-** TODO M5.9 — Permissões
+*** TODO M5.9 — Permissões
 
-** TODO M5.10 — Opção -L
+*** TODO M5.10 — Opção -L
 
-** TODO M5.11 — Opção -d
+*** TODO M5.11 — Opção -d
 
-** TODO M5.12 — Opção --dirsfirst
+*** TODO M5.12 — Opção --dirsfirst
 
-** TODO M5.13 — Opção --gitignore
+*** TODO M5.13 — Opção --gitignore
 
-** TODO M5.14 — Redirecionamento
+*** TODO M5.14 — Redirecionamento
 
-** TODO M5.15 — SSH
+*** TODO M5.15 — SSH
 
-** TODO M5.16 — tmux
+*** TODO M5.16 — tmux
 
-* M6 — Avaliação arquitetural
+** M6 — Avaliação arquitetural
 
-** TODO M6.1 — Avaliar impacto no código original
+*** TODO M6.1 — Avaliar impacto no código original
 
-** TODO M6.2 — Avaliar dependências
+*** TODO M6.2 — Avaliar dependências
 
-** TODO M6.3 — Avaliar portabilidade
+*** TODO M6.3 — Avaliar portabilidade
 
-** TODO M6.4 — Avaliar manutenção
+*** TODO M6.4 — Avaliar manutenção
 
-** TODO M6.5 — Avaliar possibilidade de upstream
+*** TODO M6.5 — Avaliar possibilidade de upstream
 
-* M7 — Upstream
+** M7 — Upstream
 
-** TODO M7.1 — Preparar documentação da proposta
+*** TODO M7.1 — Preparar documentação da proposta
 
-** TODO M7.2 — Criar issue/proposal
+*** TODO M7.2 — Criar issue/proposal
 
-** TODO M7.3 — Discutir arquitetura
+*** TODO M7.3 — Discutir arquitetura
 
-** TODO M7.4 — Refinar implementação
+*** TODO M7.4 — Refinar implementação
 
-** TODO M7.5 — Preparar patch
+*** TODO M7.5 — Preparar patch
 
-** TODO M7.6 — Submeter upstream
+*** TODO M7.6 — Submeter upstream
 
-* M8 — Debian
+** M8 — Debian
 
-** TODO M8.1 — Avaliar integração Debian
+*** TODO M8.1 — Avaliar integração Debian
 
-** TODO M8.2 — Acompanhar eventual inclusão upstream
+*** TODO M8.2 — Acompanhar eventual inclusão upstream
 
-** TODO M8.3 — Avaliar impacto no pacote Debian
+*** TODO M8.3 — Avaliar impacto no pacote Debian
+
+* Próxima sessão
+
+** NEXT M0.3 — Mapear estrutura do projeto
+
+Investigar ~tree.h~ antes de aprofundar ~tree.c~.
+
+#+begin_src sh
+grep -nE 'struct|typedef|listingcalls|_info' tree-2.1.0/tree.h
+#+end_src
 
 * Histórico de commits
 
@@ -446,10 +509,10 @@ Estado inicial do projeto.
 
 Incluído:
 
-* ~README.md~
-* ~.gitignore~
-* estrutura inicial do repositório;
-* roadmap M0–M8.
+- ~README.md~
+- ~.gitignore~
+- estrutura inicial do repositório;
+- roadmap M0–M8.
 
 Branch:
 
@@ -496,5 +559,5 @@ reestruturação significativa.
 A próxima atividade é:
 
 #+begin_example
-M0.1 — Identificar versão e origem do tree
+M0.3 — Mapear estrutura do projeto
 #+end_example
