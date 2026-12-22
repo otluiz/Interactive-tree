@@ -428,7 +428,7 @@ idêntica à do ~tree --noreport~ em dois diretórios (o maior com 631 linhas).
 Expandir e recolher um diretório também funcionou. O teste não cobriu
 ~.gitignore~, ~-l~ nem várias raízes.
 
-*** NEXT M0.7 — Mapear rendering/output
+*** DONE M0.7 — Mapear rendering/output
 
 Identificar como a estrutura encontrada durante a travessia é
 transformada na saída textual.
@@ -452,7 +452,53 @@ Objetivo principal:
 Identificar se o rendering está suficientemente separado da
 travessia para permitir um renderer interativo.
 
-*** TODO M0.8 — Mapear tratamento do terminal
+Resultado (linhas de ~tree-2.1.0~, com patches Debian):
+
+*Sim, está suficientemente separado.* As funções que desenham uma linha não
+percorrem diretórios: recebem um ~_info~ e escrevem em ~outfile~.
+
+| Parte da linha         | Função                                        |
+|------------------------+-----------------------------------------------|
+| conectores, indentação | ~indent()~ (~tree.c:1225~), a partir de ~dirs[]~ |
+| permissões, tamanho... | ~fillinfo()~ (~tree.c:1418~)                  |
+| nome, com escapes      | ~printit()~ (~tree.c:1314~)                   |
+| cor                    | ~color()~ (~color.c:217~) e ~endcolor()~      |
+| nome, link e ~-F~      | ~unix_printfile()~ (~unix.c:41~)              |
+| comentários (~--info~) | ~unix_newline()~ (~unix.c:78~)                |
+
+- Os caracteres dos conectores vêm da tabela ~cstable~ (~color.c~), escolhida
+  pelo charset. Em UTF-8 e ASCII, cada nível ocupa 4 colunas.
+- HTML, XML e JSON existem na versão 2.1.0, cada um com seus próprios
+  callbacks. Não são afetados pelo modo interativo.
+
+Localizar o nome na tela, para clique e realce:
+
+- ~outfile~ é um ~FILE *~ global. Apontá-lo para ~open_memstream()~ captura a
+  linha pronta, sem alterar o código de desenho.
+- A largura do texto após ~unix_printinfo()~ é a coluna inicial do nome; após
+  ~unix_printfile()~, a coluna final (inclui o destino do link e ~-F~).
+- A largura deve ser medida com ~wcwidth()~, ignorando as sequências de cor.
+- Testado com acentos, japonês, acento combinante, espaços, quebra de linha
+  no nome, links, ~-p~, ~-h~, ~-F~, ~-C~ e ~--metafirst~.
+
+Cuidados para o protótipo:
+
+- Uma linha maior que a tela quebraria em duas e desalinharia os cliques:
+  cortar na largura do terminal.
+- ~--info~ gera linhas extras abaixo do nó, sem nó próprio.
+- ~-N~ imprime nomes sem escapes: um nome com quebra de linha ou sequência
+  de controle altera a tela. Ignorar ou rejeitar com ~--interactive~.
+- Uma cor de fundo de realce é interrompida pelo código que ~endcolor()~
+  emite. Desenhar o nome realçado sem as cores normais, ou reaplicar o fundo.
+
+Bugs encontrados na versão 2.1.0 (verificar se persistem na atual):
+
+- ~tree.c:1234~: com ~-A -o arquivo~, parte da indentação vai para stdout.
+  Confirmado por teste.
+- ~unix.c:89~: mesmo padrão com ~--metafirst --info -o arquivo~. Visto só na
+  leitura.
+
+*** NEXT M0.8 — Mapear tratamento do terminal
 
 Investigar como o ~tree~ atualmente interage com o terminal.
 
@@ -675,13 +721,11 @@ Investigar ~xdg-open~ e alternativas.
 
 * Próxima sessão
 
-** NEXT M0.7 — Mapear rendering/output
+** NEXT M0.8 — Mapear tratamento do terminal
 
-Partir de ~unix.c~, ~indent()~ (~tree.c:1225~), ~printit()~ (~tree.c:1314~) e
-~color()~ (~color.c:217~).
-
-Verificar: com ~-A -o arquivo~, ~indent()~ escreve parte da indentação em
-stdout em vez do arquivo (~tree.c:1234~).
+O único teste de terminal visto até aqui é ~isatty(1)~, em ~color.c:98~.
+Definir o que o modo interativo precisa acrescentar: modo raw, tamanho da
+tela, redimensionamento e restauração do terminal ao sair.
 
 * Histórico de commits
 
@@ -738,10 +782,35 @@ faz parte do escopo inicial.
 O código upstream deverá ser investigado antes de qualquer decisão de
 reestruturação significativa.
 
+** Decisão — expansão por clique, um nível por vez (2026-12-22)
+
+- Um clique em um diretório recolhido lê e mostra apenas seu conteúdo
+  direto: diretórios e arquivos. Nenhum subdiretório é aberto junto.
+- Diretório só com arquivos: mostrar os arquivos.
+- Diretório vazio: mensagem ou nada. Escolha para o protótipo: mensagem
+  curta, ~[empty]~, para que o clique não pareça ter falhado.
+- Ao recolher um diretório, tudo dentro dele também é recolhido. Reabri-lo
+  mostra de novo só um nível.
+
+** Decisão — realce sob o mouse, como no Emacs (2026-12-22)
+
+O nome sob o cursor recebe um fundo colorido, seguindo a face ~highlight~
+do Emacs (valores conferidos no Emacs 30.1):
+
+| Terminal             | Realce                                   |
+|----------------------+------------------------------------------|
+| fundo escuro         | fundo ~darkolivegreen~ (~#556b2f~)       |
+| fundo claro          | fundo ~darkseagreen2~ (~#b4eeb4~)        |
+| 8 cores              | fundo verde, texto preto                 |
+| sem cores            | vídeo inverso                            |
+
+Exige que o terminal informe o movimento do mouse sem botão pressionado, e
+não só os cliques. Verificar em M0.9, inclusive em ~tmux~ e via SSH.
+
 * Próxima atividade
 
 A próxima atividade é:
 
 #+begin_example
-M0.7 — Mapear rendering/output
+M0.8 — Mapear tratamento do terminal
 #+end_example
