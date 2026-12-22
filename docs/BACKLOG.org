@@ -295,7 +295,7 @@ Observação:
 ~long_arg()~ compara só o prefixo: ~--sortfoo size~ é aceito como
 ~--sort size~. Nenhum prefixo existente conflita com ~--interactive~.
 
-*** NEXT M0.5 — Mapear tree traversal
+*** DONE M0.5 — Mapear tree traversal
 
 Identificar como o ~tree~ percorre o sistema de arquivos.
 
@@ -316,7 +316,53 @@ Objetivo:
 
 Determinar qual estrutura representa cada nó durante a travessia.
 
-*** TODO M0.6 — Mapear representação dos nós
+Resultado (código com patches Debian; comportamento testado em um diretório
+de exemplo):
+
+Cada nó é um ~struct _info~. Cada diretório é um vetor ~struct _info **~
+terminado em ~NULL~, devolvido por ~read_dir()~ (~tree.c:806~).
+
+- Descoberta :: ~read_dir()~ usa ~opendir()~ e ~readdir()~; ~getinfo()~
+  (~tree.c:714~) faz ~lstat()~ de cada entrada, e ~stat()~ se for link.
+- Filtros :: ~-a~ em ~read_dir()~; ~-d~, ~-P~, ~-I~ e ~.gitignore~ em
+  ~getinfo()~, que devolve ~NULL~ para o que não deve aparecer.
+- Ordenação :: feita por diretório em ~listdir()~ (~list.c:150~), com
+  ~topsort~. ~-U~ mantém a ordem de ~readdir()~.
+- ~--dirsfirst~ :: agrupa por ~isdir~, que segue o link: links para
+  diretórios ficam entre os diretórios.
+- ~-L~ :: diretórios além do limite aparecem, mas não são lidos.
+- ~--prune~, ~--du~ e ~--matchdirs~ :: exigem a árvore completa em memória.
+- Symlinks :: só são seguidos com ~-l~. ~saveino()~ e ~findino()~ guardam os
+  inodes visitados, e um link para diretório já visitado não é aberto.
+
+Permissões:
+
+- Sem leitura: ~[error opening dir]~ e código de saída 2. Com ~--du~, a
+  mensagem aparece, mas o código de saída é 0.
+- Leitura sem execução (~chmod 444~): ~lstat()~ falha, e as entradas somem
+  sem aviso; o diretório parece vazio.
+
+Memória, em ~/usr~ (cerca de 1,24 milhão de entradas):
+
+| Modo                              | Pico de memória |
+|-----------------------------------+-----------------|
+| padrão (um diretório por vez)     | 6 MB            |
+| ~--du~ (árvore completa)          | 291 MB          |
+
+Conclusões para ~--interactive~:
+
+- Ler cada diretório ao expandi-lo, com ~read_dir()~ e ~topsort~. Ler tudo
+  antes deixaria a abertura lenta em árvores grandes.
+- A tabela de inodes não serve: o resultado depende da ordem de visita, que
+  no modo interativo é a ordem dos cliques. Como cada expansão é um clique,
+  um ciclo de links não gera laço infinito.
+- ~.gitignore~: ~filtercheck()~ consulta a pilha global. Antes de ler um
+  diretório, é preciso empilhar os arquivos da raiz até ele.
+- ~--prune~ e ~--du~ são incompatíveis com leitura sob demanda: rejeitar ou
+  carregar tudo antes?
+- Diretório sem permissão de execução: mostrar um aviso em vez de vazio.
+
+*** NEXT M0.6 — Mapear representação dos nós
 
 Investigar como o programa mantém as informações necessárias para
 produzir cada linha da árvore.
@@ -584,15 +630,10 @@ Investigar ~xdg-open~ e alternativas.
 
 * Próxima sessão
 
-** NEXT M0.5 — Mapear tree traversal
+** NEXT M0.6 — Mapear representação dos nós
 
-Investigar ~read_dir()~ (~tree.c:806~), ~getinfo()~ (~tree.c:714~) e
-~listdir()~ (~list.c:137~).
-
-#+begin_src sh
-sed -n '714,993p' tree-2.1.0/tree.c
-sed -n '137,261p' tree-2.1.0/list.c
-#+end_src
+Partir de ~struct _info~ (~tree.h:90~) e do que M0.3 e M0.5 já registraram.
+Definir o que falta: pai, caminho e estado expandido.
 
 * Histórico de commits
 
@@ -654,5 +695,5 @@ reestruturação significativa.
 A próxima atividade é:
 
 #+begin_example
-M0.5 — Mapear tree traversal
+M0.6 — Mapear representação dos nós
 #+end_example
