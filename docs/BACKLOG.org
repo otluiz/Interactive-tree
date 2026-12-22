@@ -1,6 +1,8 @@
 #+title: Interactive Tree — Backlog
 #+author: Othon Luiz
 #+date: 2026-08-20
+#+STARTUP: overview
+#+TODO: TODO NEXT DOING BLOCKED | DONE WONTFIX
 
 * Objetivo
 
@@ -65,7 +67,7 @@ Commit inicial:
 6904119 docs: initialize project with README and roadmap
 #+end_example
 
-*** NEXT M0.1 — Identificar versão e origem do tree
+*** DONE NEXT M0.1 — Identificar versão e origem do tree
 
 Investigar a versão do ~tree~ instalada no sistema e identificar
 a origem upstream correspondente.
@@ -88,31 +90,43 @@ apt policy tree
 apt source tree
 #+end_src
 
-*** TODO M0.2 — Obter código-fonte upstream
+*** DONE M0.2 — Obter código-fonte
 
-Obter uma cópia do código-fonte correspondente à versão investigada.
+- [X] Obter código-fonte com =apt source tree=
+- [X] Identificar versão upstream
+- [X] Identificar versão Debian
+- [X] Identificar patches Debian
+- [X] Inspecionar estrutura inicial
 
-Registrar:
+Resultado:
 
-* versão;
-* commit/tag, quando disponível;
-* URL do upstream;
-* diferenças entre fonte Debian e upstream, se existirem.
+- upstream: =tree 2.1.0=
+- Debian: =2.1.0-1=
+- patches: =manpage=, =speling=
 
-*** TODO M0.3 — Mapear estrutura do projeto
+Commit:
+=???????? docs: record tree 2.1.0 source investigation=.
 
-Identificar a organização do código-fonte.
+* PRÓXIMA SESSÃO
 
-Investigar:
+** NEXT M0.3 — Mapear estrutura do projeto
 
-* arquivos principais;
-* módulos;
-* headers;
-* Makefile;
-* funções centrais;
-* fluxo de execução.
+Investigar =tree.h= antes de aprofundar =tree.c=.
 
-Produzir um mapa conceitual da implementação.
+Objetivo:
+
+- identificar as estruturas de dados;
+- identificar =struct _info=;
+- identificar =struct listingcalls=;
+- entender a relação entre =tree.c= e os módulos de saída;
+- determinar como a árvore é construída e entregue aos diferentes
+  mecanismos de saída.
+
+Comandos iniciais:
+
+#+begin_src sh
+grep -nE 'struct|typedef|listingcalls|_info' tree-2.1.0/tree.h
+#+end_src
 
 *** TODO M0.4 — Mapear argument parsing
 
