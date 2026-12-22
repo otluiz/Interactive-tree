@@ -162,7 +162,7 @@ Commit:
 3b45f40 docs: record tree 2.1.0 source investigation
 #+end_example
 
-*** NEXT M0.3 — Mapear estrutura do projeto
+*** DONE M0.3 — Mapear estrutura do projeto
 
 Investigar ~tree.h~ antes de aprofundar ~tree.c~.
 
@@ -181,7 +181,61 @@ Comandos iniciais:
 grep -nE 'struct|typedef|listingcalls|_info' tree-2.1.0/tree.h
 #+end_src
 
-*** TODO M0.4 — Mapear argument parsing
+Resultado (linhas referentes a ~tree-2.1.0~, com patches Debian):
+
+Módulos:
+
+| Arquivo                            | Papel                                              |
+|------------------------------------+----------------------------------------------------|
+| ~tree.c~                           | opções, leitura de diretórios, ordenação, utilitários |
+| ~list.c~                           | percorre a árvore e chama os callbacks de saída    |
+| ~unix.c~ ~html.c~ ~xml.c~ ~json.c~ | um conjunto de callbacks por formato               |
+| ~file.c~                           | monta a árvore a partir de lista (~--fromfile~)    |
+| ~filter.c~ ~info.c~                | pilhas de ~.gitignore~ e ~.info~                   |
+| ~color.c~ ~hash.c~                 | cores e conectores; uid/gid e inodes visitados     |
+
+Estruturas principais:
+
+- ~struct _info~ (~tree.h:90~) :: um nó: nome, link, tipo, metadados de
+  ~stat~, erro, comentários e ~child~. Não guarda pai, caminho completo
+  nem estado expandido/recolhido. ~next~ e ~tchild~ são usados apenas
+  por ~file.c~.
+- ~struct listingcalls~ (~tree.h:120~) :: oito callbacks de saída: ~intro~,
+  ~outtro~, ~printinfo~, ~printfile~, ~error~, ~newline~, ~close~, ~report~.
+  A instância global é ~lc~ (~tree.c:36~), preenchida em ~main()~.
+
+Fluxo:
+
+#+begin_example
+main() -> emit_tree() -> listdir() (recursiva) -> lc.*() -> outfile
+              |              |
+              |              +-- padrão: read_dir() a cada diretório
+              +-- needfulltree: getfulltree() monta tudo antes
+#+end_example
+
+- ~needfulltree~ (~tree.c:561~) vale para ~--du~, ~--prune~, ~--matchdirs~ e
+  ~--fromfile~.
+- Nos dois modos, ~listdir()~ libera cada subdiretório logo após
+  imprimi-lo (~list.c:245~). A árvore não sobrevive à listagem.
+
+Conclusões para ~--interactive~:
+
+- Um novo ~listingcalls~ sozinho não basta: os callbacks são de emissão
+  sequencial, e os nós são liberados em seguida.
+- Hipótese: desviar em ~main()~ antes de ~emit_tree()~ (~tree.c:563~), com
+  laço próprio que reutilize ~read_dir()~, ~topsort~, ~color()~ e
+  ~fillinfo()~. Confirmar em M0.10.
+- Pai, caminho e estado expandido precisam ser guardados fora de ~_info~
+  ou acrescentados a ela.
+
+Riscos:
+
+- ~read_dir()~ não ordena; quem chama aplica ~topsort~.
+- ~.gitignore~ e ~.info~ usam pilhas ligadas à ordem da travessia. Expandir
+  um diretório sob demanda exige refazer a pilha dos ancestrais.
+- ~free_dir()~ (~tree.c:1083~) não libera ~child~, ~err~ nem ~comment~.
+
+*** NEXT M0.4 — Mapear argument parsing
 
 Identificar como os argumentos da linha de comando são processados.
 
@@ -491,12 +545,12 @@ Investigar ~xdg-open~ e alternativas.
 
 * Próxima sessão
 
-** NEXT M0.3 — Mapear estrutura do projeto
+** NEXT M0.4 — Mapear argument parsing
 
-Investigar ~tree.h~ antes de aprofundar ~tree.c~.
+Investigar ~main()~ (~tree.c:122~) e ~long_arg()~ (~tree.c:96~).
 
 #+begin_src sh
-grep -nE 'struct|typedef|listingcalls|_info' tree-2.1.0/tree.h
+sed -n '96,568p' tree-2.1.0/tree.c
 #+end_src
 
 * Histórico de commits
@@ -559,5 +613,5 @@ reestruturação significativa.
 A próxima atividade é:
 
 #+begin_example
-M0.3 — Mapear estrutura do projeto
+M0.4 — Mapear argument parsing
 #+end_example
