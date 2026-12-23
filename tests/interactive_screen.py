@@ -312,7 +312,8 @@ def test_menu():
     program("xdg-open", 'echo "open $1" > "$LOG.new"; mv "$LOG.new" "$LOG"; sleep 3\n')
     files(["m/dir/in", "m/file", "m/tail"])
     os.symlink("dir", "m/link")
-    env = {"LOG": log, "PATH": os.path.abspath("bin") + ":" + ENV["PATH"], "EDITOR": "fake", "DISPLAY": ":99"}
+    env = {"LOG": log, "PATH": os.path.abspath("bin") + ":" + ENV["PATH"], "EDITOR": "fake", "DISPLAY": ":99",
+           "WAYLAND_DISPLAY": ""}
     here = os.getcwd()
 
     s = Session("m", rows=12, cols=80, env=env)
@@ -359,17 +360,12 @@ def test_menu():
     s.send("\033")
     s.wait(lambda: False, 0.3)
 
-    # Copying: a clipboard program if there is one, else the terminal.
+    # Copying: to both selections with a clipboard program, else with the terminal.
+    program("xclip", 'cat > "$LOG.$2"\n')
     s.out = ""
     s.send(click(8, menu(s, "file")["Copy path"]))
-    copied = re.search(r"\033\]52;c;([^\033]*)\033", s.out)
-    check("copy with the terminal", copied and base64.b64decode(copied[1]).decode() == f"{here}/m/file"
-          and s.status().startswith("Copied, if the terminal"), s.status())
-    program("xclip", 'cat > "$LOG.new"; mv "$LOG.new" "$LOG"\n')
-    s.out = ""
-    s.send(click(8, menu(s, "file")["Copy path"]))
-    check("copy with xclip", logged() == f"{here}/m/file" and "\033]52" not in s.out
-          and s.status().startswith("Copied: /"), s.status())
+    check("copy with xclip", all(open(f"{log}.{i}").read() == f"{here}/m/file" for i in ("primary", "clipboard"))
+          and "\033]52" not in s.out and s.status() == f"Copied: {here}/m/file"[:80], s.status())
     check("q restores the terminal after the menu", s.quit() and s.proc.returncode == 0)
 
     # The menu names the editor that will open.
@@ -389,12 +385,26 @@ def test_menu():
         check(f"one nano: {extra}", sum("Edit here" in i for i in items) == want, items)
         s.quit()
 
+    # Without a clipboard program, or if it fails.
+    program("xclip", "exit 1\n")
+    for extra, want in (({"PATH": os.path.abspath("m")}, "Not sure it was copied, install xclip: /"),
+                        ({"PATH": os.path.abspath("m"), "WAYLAND_DISPLAY": "w"}, "Not sure it was copied, install wl-clipboard: /"),
+                        ({"DISPLAY": ""}, "Not sure it was copied: /"), ({}, "Not sure it was copied: /")):
+        s = Session("m", env={**env, "WAYLAND_DISPLAY": "", **extra})
+        items = menu(s, "file")
+        s.out = ""
+        s.send(click(8, items["Copy path"]))
+        copied = re.search(r"\033\]52;c;([^\033]*)\033", s.out)
+        check(f"copy with the terminal: {extra}", copied and base64.b64decode(copied[1]).decode() == f"{here}/m/file"
+              and s.status().startswith(want), s.status())
+        s.quit()
+
     # Without room below or to the right, and without a desktop.
     s = Session("m", rows=6, cols=33, env={**env, "DISPLAY": ""})
     items = menu(s, "tail")
     check("menu above the name", max(items.values()) < s.row_of("tail"), items)
     s.quit()
-    s = Session("m", env={k: v for k, v in env.items() if k != "DISPLAY"})
+    s = Session("m", env={k: v for k, v in env.items() if "DISPLAY" not in k})
     s.send(click(8, menu(s, "file")["Open in a window"]))
     check("no desktop", s.status() == "Not opened: no graphical session", s.status())
     s.quit()

@@ -765,27 +765,27 @@ static void terminal_copy(const char *s)
   free(buf);
 }
 
+/* Copy to both selections of the desktop: xterm pastes from the primary one. */
 static void copy_path(struct node *n)
 {
   static const char command[] =
-    "exec >/dev/null 2>&1; has() { command -v \"$1\"; }\n"
-    "if [ \"$WAYLAND_DISPLAY\" ] && has wl-copy; then wl-copy\n"
-    "elif [ \"$DISPLAY\" ] && has xclip; then xclip -selection clipboard\n"
-    "elif [ \"$DISPLAY\" ] && has xsel; then xsel -ib\n"
-    "else cat; exit 1; fi";
-  struct sigaction ignore = { .sa_handler = SIG_IGN }, old;
+    "exec >/dev/null 2>&1; has() { command -v \"$1\"; }; path() { printf %s \"$TREE_PATH\"; }\n"
+    "if [ \"$WAYLAND_DISPLAY\" ] && has wl-copy; then path | wl-copy --primary; path | wl-copy\n"
+    "elif [ \"$DISPLAY\" ] && has xclip; then path | xclip -selection primary; path | xclip -selection clipboard\n"
+    "elif [ \"$DISPLAY\" ] && has xsel; then path | xsel -ip; path | xsel -ib\n"
+    "elif [ \"$WAYLAND_DISPLAY\" ]; then exit 8\n"
+    "elif [ \"$DISPLAY\" ]; then exit 9\n"
+    "else exit 1; fi";
   char *path = absolute_path(n);
-  bool copied = false;
-  FILE *fp = popen(command, "w");
+  int status;
 
-  if (fp != NULL) {
-    sigaction(SIGPIPE, &ignore, &old);
-    fputs(path, fp);
-    copied = pclose(fp) == 0;
-    sigaction(SIGPIPE, &old, NULL);
-  }
-  if (!copied) terminal_copy(path);
-  snprintf(message, sizeof(message), "%s: %s", copied ? "Copied" : "Copied, if the terminal allows it", path);
+  setenv("TREE_PATH", path, 1);
+  status = system(command);
+  unsetenv("TREE_PATH");
+  status = status != -1 && WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+  if (status != 0) terminal_copy(path);
+  snprintf(message, sizeof(message), "%s%s: %s", status == 0 ? "Copied" : "Not sure it was copied",
+	   status == 8 ? ", install wl-clipboard" : status == 9 ? ", install xclip" : "", path);
   free(path);
   dirty = true;
 }

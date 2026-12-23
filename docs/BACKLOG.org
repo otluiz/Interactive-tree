@@ -905,10 +905,11 @@ real, e registrar em ~docs/LOG_USO.org~:
 - [X] "Open in a window" com o ~xdg-open~ de verdade, no Konsole (2026-12-22)
 - [X] "Copy path" sem ~xclip~: não funcionou no Konsole, no GNOME Terminal nem no
   xterm (2026-12-22)
-- [ ] Corrigir "Copy path" sem ~xclip~, ou avisar claramente que não copiou
+- [X] "Copy path" sem ~xclip~: a mensagem diz que não há certeza e sugere instalar
 - [X] "Copy path" com ~xclip~: funcionou no Konsole e no GNOME Terminal
   (2026-12-22)
-- [ ] "Copy path" com ~xclip~ no xterm: copiar também para a seleção PRIMARY
+- [X] Copiar também para a seleção PRIMARY, de onde o xterm cola
+- [ ] Conferir essa cópia no xterm de verdade, com o botão do meio
 - [ ] "Copy path" com ~xsel~ e ~wl-copy~ de verdade
 - [X] GNOME Terminal 3.46.8 (2026-12-22)
 - [X] xterm 379: tudo no menu, menos "Copy path" (2026-12-22)
