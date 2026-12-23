@@ -25,12 +25,10 @@ check "cannot be used with --fromfile" "--interactive --fromfile d"
 check "cannot be used with --fromfile" "--interactive --fromtabfile d"
 [ "$(cat out)" = keep ]; result $? "-o leaves the file untouched"
 
-for o in "" -a -d "-L 2" "-I x" --gitignore --dirsfirst -p -C; do
-  check "not implemented yet" "--interactive $o d"
-done
 check "Invalid argument" "--interactivex d"
 check "tree v" "--interactive --version"
 check "--interactive  [error opening dir]" "-- --interactive"
 
 "$tree" --interactive d 2>&1 | grep -q "requires a terminal"; result $? "output to a pipe"
+TERM=dumb check "requires a terminal" "--interactive d"
 exit $fail
