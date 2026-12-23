@@ -922,7 +922,10 @@ real, e registrar em ~docs/LOG_USO.org~:
 - [X] SSH, com o ~tree~ rodando na máquina remota, menos "Copy path" (M5.15,
   2026-12-23)
 - [ ] ~tmux~ em terminal real (M5.16) e ~screen~
-- [ ] Vazamentos de memória: o AddressSanitizer roda sem essa detecção
+- [X] Vazamentos de memória, com o LeakSanitizer (2026-12-23): só crescem com
+  ~--gitignore~ ou ~--info~
+- [ ] Corrigir esse vazamento: faltam ~free()~ no código original do ~tree~, em
+  ~filter.c~, ~info.c~ e ~tree.c~ (candidato a contribuição ao upstream)
 - [ ] Compilar e testar fora do Linux, como no macOS (M6.3)
 
 ** M6 — Avaliação arquitetural
@@ -965,7 +968,7 @@ real, e registrar em ~docs/LOG_USO.org~:
 
 Usar no dia a dia e registrar em ~docs/LOG_USO.org~. Em paralelo, os itens de
 M5.18, que os testes automáticos não verificam: ~tmux~, ~screen~, Wayland,
-vazamentos de memória e outros sistemas.
+correção do vazamento e outros sistemas.
 
 * Histórico de commits
 

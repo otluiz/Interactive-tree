@@ -57,6 +57,21 @@ topo.
 - correção:
 #+end_example
 
+** 2026-12-23 — vazamento de memória com ~--gitignore~ e ~--info~
+- commit: ~2ac7abd~, compilado com o LeakSanitizer
+- terminal: simulado, com programas falsos
+- comando: cada ação repetida poucas e muitas vezes, comparando a memória perdida
+- esperado: a perda não cresce com o uso
+- aconteceu: sem crescimento em realce, roda, menu, editor, "Copy path",
+  redimensionamento e abrir e fechar pastas (200 vezes, também com ~-l~, ~-P~ e
+  ~-I~). Com ~--gitignore --info~, cerca de 230 bytes a cada abertura de uma pasta
+  com 40 arquivos, um ~.gitignore~ e um ~.info~; em 2000 repetições, o processo
+  cresceu cerca de 0,8 MB
+- correção: pendente (M5.18). As funções originais ~pop_filterstack()~,
+  ~pop_infostack()~ e ~free_dir()~ não liberam todas as estruturas. Em uma cópia
+  temporária com quatro ~free()~ a mais, o crescimento sumiu e a saída normal
+  ficou igual
+
 ** 2026-12-23 — ~tree~ rodando em uma máquina remota, por SSH
 - commit: ~2ac7abd~, copiado com ~scp~
 - terminal: sessão SSH; servidor Linux com instalação mínima, sem X11 e sem
