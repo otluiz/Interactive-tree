@@ -25,6 +25,12 @@ def plain(s):
     return ESCAPE.sub("", s)
 
 
+def bare(lines):
+    """Remove what the normal listing does not have: marks and the empty note."""
+    return [re.sub(r"[▸▾] |(?:(?<=[-q] )|(?<=^)|(?<=\]  ))[-+] ", "", line, count=1).removesuffix("  [empty]")
+            for line in lines]
+
+
 class Session:
     def __init__(self, *args, rows=200, cols=300, env=None):
         self.master, self.slave = pty.openpty()
@@ -116,11 +122,11 @@ def main():
         cmd = [*(args if "-L" in args else ["-L", "9", *args]), "r", "s"]
         s = Session(*cmd)
         want = listing(*cmd)
-        got = [line.removesuffix("  [empty]") for line in s.screen()]  # the listing has no such note
+        got = bare(s.screen())
         check("same as listing: " + " ".join(args), got == want, f"\n{got}\n{want}")
         s.quit()
     s = Session("r/")
-    check("one level by default", s.screen() == listing("-L", "1", "r/"), s.screen())
+    check("one level by default", bare(s.screen()) == listing("-L", "1", "r/"), s.screen())
     s.quit()
 
     # Hover and selection.
@@ -155,6 +161,48 @@ def main():
     check("comment lines are not files", s.status().startswith("Click"), s.status())
     s.quit()
 
+    # Opening and closing.
+    s = Session("r")
+    first = s.screen()
+    check("marks", [t for t in first if "▸" in t or "▾" in t] == ["▾ r", "├── ▸ alpha", "├── ▸ beta"], first)
+    s.send(click(8, s.row_of("alpha")))
+    check("a click opens one level", [t.replace("\u00a0", " ") for t in s.screen()[1:5]] ==
+          ["├── ▾ alpha", "│   ├── ▸ deep", "│   ├── keep.o", "│   └── x.o"] and s.screen()[5:] == first[2:], s.screen())
+    s.send(click(9, s.row_of("deep")))
+    check("and the next one", s.text(4).endswith("└── z.txt"), s.screen())
+    s.send(click(5, s.row_of("alpha")))
+    check("a click on the mark closes it", s.screen() == first and s.status() == "Selected: r/alpha", s.screen())
+    files(["r/alpha/new"])
+    s.send(click(8, s.row_of("alpha")))
+    check("reopened one level, with new files", any("▸ deep" in t for t in s.screen())
+          and any(t.endswith(" new") for t in s.screen()), s.screen())
+    os.remove("r/alpha/new")
+    s.send(click(8, s.row_of("alpha")))
+    s.send(click(6, s.row_of("link -> alpha")))
+    check("a link is only selected", s.screen() == first and s.status() == "Selected: r/link", s.screen())
+    s.send(click(3, 1))
+    check("the first directory closes", s.screen() == ["▸ r"], s.screen())
+    s.send(click(3, 1) + click(3, 1) + click(3, 1))
+    check("three clicks in one read", s.screen() == first, s.screen())
+    s.quit()
+
+    for args in ([], ["--gitignore"], ["--info", "-a"], ["-l"], ["--charset=ascii"]):
+        s = Session(*args, "r")
+        while closed := [r for r in sorted(s.lines) if re.search(r"▸ |-- \+ ", s.text(r)) and " link" not in s.text(r)]:
+            s.send(click(s.text(closed[0]).index("▸" if "▸" in s.text(closed[0]) else "+") + 1, closed[0]))
+        want = listing(*(a for a in args if a != "-l"), "r")
+        check("all opened by clicks: " + " ".join(args), bare(s.screen()) == want, f"\n{s.screen()}\n{want}")
+        s.quit()
+
+    os.symlink("..", "r/beta/up")
+    s = Session("-l", "r/beta")
+    for depth in range(3):
+        s.send(click(4 * (2 * depth + 1) + 1, s.row_of("▸ up -> ..")))
+        s.send(click(4 * (2 * depth + 2) + 1, s.row_of("▸ beta")))
+    check("-l opens links, also in a loop", s.status() == "Selected: r/beta" + "/up/beta" * 3, s.status())
+    s.quit()
+    os.remove("r/beta/up")
+
     # Small screens and scrolling.
     files([f"big/{i:03}-{'n' * 60}" for i in range(100)])
     s = Session("big", rows=11, cols=30)
@@ -165,7 +213,11 @@ def main():
     s.send("\033[<65;5;5M" * 60 + click(6, 10))
     check("stops at the end", "099-" in s.text(10) and "099-" in s.status(), s.status())
     s.send("\033[<64;5;5M" * 60)
-    check("stops at the start", s.text(1) == "big", s.text(1))
+    check("stops at the start", s.text(1) == "▾ big", s.text(1))
+    s.send("\033[<65;5;5M" * 60)
+    s.send("\033[<64;5;5M" * 60 + click(3, 1))
+    check("closing a scrolled tree", s.screen() == ["▸ big"], s.screen())
+    s.send(click(3, 1))
     s.resize(21, 80)
     s.lines = {}
     s.wait(lambda: len(s.lines) == 0 and "\033[21;1H" in s.out)
@@ -176,13 +228,13 @@ def main():
     # Directories without content.
     os.mkdir("empty")
     s = Session("empty", "missing")
-    check("empty and missing", s.screen() == ["empty  [empty]", "missing  [error opening dir]"], s.screen())
+    check("empty and missing", s.screen() == ["▾ empty  [empty]", "missing  [error opening dir]"], s.screen())
     check("control-C restores the terminal", s.finish(lambda: os.write(s.master, b"\3")))
     if os.getuid() != 0:
         files(["nox/f"])
         os.chmod("nox", 0o444)
         s = Session("nox")
-        check("no search permission", s.screen() == ["nox  [error opening dir]"], s.screen())
+        check("no search permission", s.screen() == ["▾ nox  [error opening dir]"], s.screen())
         s.quit()
         os.chmod("nox", 0o755)
 
