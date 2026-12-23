@@ -828,7 +828,7 @@ Nenhum editor é fixado no código: a escolha é do usuário (M4.3).
 Sugestão de Othon em 2026-12-22. Definir as ações antes de implementar;
 copiar, mover e apagar estão fora do escopo do projeto (README).
 
-Resultado: implementado com três ações por item.
+Resultado: implementado com três ações por item, mais o ~nano~ nos arquivos.
 
 | Arquivo                                  | Diretório            |
 |------------------------------------------+----------------------|
@@ -836,6 +836,8 @@ Resultado: implementado com três ações por item.
 | abrir em uma janela (programa padrão)    | abrir no gerenciador |
 | copiar o caminho                         | copiar o caminho     |
 
+- Quarta opção nos arquivos: editar com o ~nano~, se estiver instalado e já não
+  for o editor configurado.
 - ~xdg-open~ roda separado do ~tree~, que não espera por ele.
 - O caminho é copiado com ~wl-copy~, ~xclip~ ou ~xsel~. Sem nenhum deles, é
   pedido ao terminal (OSC 52), que pode ignorar; a mensagem avisa.

@@ -66,7 +66,7 @@ static char message[512];		/* shown on the last line until the next click */
 static bool lightbg, dirty;
 
 /* The menu of the right button, closed if it has no items: */
-#define MENU_ITEMS 3
+#define MENU_ITEMS 4
 static struct {
   struct node *node;
   struct {
@@ -605,11 +605,23 @@ static const char *editor_name(void)
   return name;
 }
 
-/* Run the editor on path and wait for it.  Returns its exit status. */
-static int run_editor(const char *path)
+/* Whether to offer nano too: it is installed, and is not the editor already. */
+static bool offer_nano(void)
+{
+  static int installed = -1;
+  const char *name = editor_name(), *p;
+  size_t len = strcspn(name, " ");
+
+  for (p = name + len; p > name && p[-1] != '/'; p--);
+  if (name + len - p == 4 && !strncmp(p, "nano", 4)) return false;
+  if (installed < 0) installed = system("command -v nano >/dev/null 2>&1") == 0;
+  return installed;
+}
+
+/* Run editor on path and wait for it.  Returns its exit status. */
+static int run_editor(const char *editor, const char *path)
 {
   struct sigaction ignore = { .sa_handler = SIG_IGN }, oldint, oldquit;
-  const char *editor = user_editor() ? user_editor() : DEFAULT_EDITOR;
   char *command;
   int status = -1;
   pid_t pid;
@@ -634,7 +646,7 @@ static int run_editor(const char *path)
   return pid > 0 && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-static void edit(struct node *n)
+static void edit_with(const char *editor, struct node *n)
 {
   char *name = node_path(n), *path;
   const char *problem;
@@ -648,13 +660,23 @@ static void edit(struct node *n)
   if ((problem = not_text(path)) != NULL) snprintf(message, sizeof(message), "Not opened: %s", problem);
   else {
     restore_terminal();
-    status = run_editor(path);
+    status = run_editor(editor, path);
     enter_screen();
     resized = 1;
     if (status != 0) snprintf(message, sizeof(message), "The editor failed (status %d), check $VISUAL and $EDITOR", status);
   }
   free(path);
   dirty = true;
+}
+
+static void edit(struct node *n)
+{
+  edit_with(user_editor() ? user_editor() : DEFAULT_EDITOR, n);
+}
+
+static void edit_nano(struct node *n)
+{
+  edit_with("nano", n);
 }
 
 /* ---- Menu ---- */
@@ -793,6 +815,7 @@ static void open_menu(struct node *n, int x, int y)
     add_item(n->info->isdir ? "Open in the file manager" : "Open in a window", open_default);
   }
   add_item("Copy path", copy_path);
+  if (n->info != NULL && !n->info->isdir && offer_nano()) add_item("Edit here (nano)", edit_nano);
 
   /* Below the name, or above it if there is no room: */
   menu.x = x + menu.width - 1 <= width ? x : width - menu.width + 1;

@@ -308,20 +308,23 @@ def test_menu():
                 re.findall(r"\033\[(\d+);(\d+)H(.*?)(?=\033\[\d+;\d+H|\Z)", frame, re.S) if col != "1"}
 
     program("fake", 'echo "edit $1" > "$LOG.new"; mv "$LOG.new" "$LOG"\n')
+    program("nano", 'echo "nano $1" > "$LOG.new"; mv "$LOG.new" "$LOG"\n')
     program("xdg-open", 'echo "open $1" > "$LOG.new"; mv "$LOG.new" "$LOG"; sleep 3\n')
-    files(["m/dir/in", "m/file", "m/last"])
+    files(["m/dir/in", "m/file", "m/tail"])
     os.symlink("dir", "m/link")
     env = {"LOG": log, "PATH": os.path.abspath("bin") + ":" + ENV["PATH"], "EDITOR": "fake", "DISPLAY": ":99"}
     here = os.getcwd()
 
     s = Session("m", rows=12, cols=80, env=env)
     items = menu(s, "file")
-    check("menu of a file", items == {"Edit here (fake)": 4, "Open in a window": 5, "Copy path": 6}, items)
+    check("menu of a file", items == {"Edit here (fake)": 4, "Open in a window": 5, "Copy path": 6, "Edit here (nano)": 7}, items)
     s.out = ""
     s.send(move(8, 5))
     check("the item under the mouse is highlighted", f"\033[5;6H\033[0;7m\033[0m{DARK} Open in a" in s.out, repr(s.out[-900:]))
     s.send(click(8, 4))
     check("open in the editor", logged() == "edit m/file\n")
+    s.send(click(8, menu(s, "file")["Edit here (nano)"]))
+    check("open in nano", logged() == "nano m/file\n")
     items = menu(s, "file")
     start = time.time()
     s.send(click(8, items["Open in a window"]))
@@ -378,10 +381,18 @@ def test_menu():
         check(f"editor name: {extra}", list(items)[0] == f"Edit here ({want})", items)
         s.quit()
 
+    # nano is offered once, and only if it is installed.
+    for extra, want in (({"EDITOR": "nano"}, 1), ({"EDITOR": "/usr/bin/nano -l"}, 1), ({"EDITOR": "nanox"}, 2),
+                        ({"PATH": os.path.abspath("m")}, 1)):
+        s = Session("m", env={**env, **extra})
+        items = menu(s, "file")
+        check(f"one nano: {extra}", sum("Edit here" in i for i in items) == want, items)
+        s.quit()
+
     # Without room below or to the right, and without a desktop.
     s = Session("m", rows=6, cols=33, env={**env, "DISPLAY": ""})
-    items = menu(s, "last")
-    check("menu above the name", max(items.values()) < s.row_of("last"), items)
+    items = menu(s, "tail")
+    check("menu above the name", max(items.values()) < s.row_of("tail"), items)
     s.quit()
     s = Session("m", env={k: v for k, v in env.items() if k != "DISPLAY"})
     s.send(click(8, menu(s, "file")["Open in a window"]))
