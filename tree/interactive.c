@@ -65,6 +65,17 @@ static long long clicktime;
 static char message[512];		/* shown on the last line until the next click */
 static bool lightbg, dirty;
 
+/* The menu of the right button, closed if it has no items: */
+#define MENU_ITEMS 3
+static struct {
+  struct node *node;
+  struct {
+    const char *label;
+    void (*action)(struct node *);
+  } items[MENU_ITEMS];
+  int count, x, y, width, pressed;
+} menu;
+
 static int tty = -1;
 static bool active;
 static struct termios saved;
@@ -227,6 +238,7 @@ static void toggle(struct node *n)
   if (n->open) close_node(n);
   else open_levels(n, 1);
   hover = clicked = NULL;	/* may have been freed */
+  menu.count = 0;
   set_rows();
   dirty = true;
 }
@@ -364,6 +376,20 @@ static struct node *node_at(int x, int y)
   return x > start && x <= end ? rows[i].node : NULL;
 }
 
+/* The item of the menu at a screen position, or -1. */
+static int menu_item(int x, int y)
+{
+  int i = y - menu.y;
+
+  return i >= 0 && i < menu.count && x >= menu.x && x < menu.x + menu.width ? i : -1;
+}
+
+/* The node to highlight. */
+static struct node *hovered(void)
+{
+  return menu.count > 0 ? menu.node : node_at(mousex, mousey);
+}
+
 /* The colors of the Emacs highlight face, darkolivegreen or darkseagreen2: */
 static const char *highlight(void)
 {
@@ -397,6 +423,22 @@ static void scroll_to(size_t row)
   top = row < last ? row : last;
 }
 
+static void draw_menu(FILE *out)
+{
+  const char *on = flag.nocolor || getenv("NO_COLOR") ? "\033[0;1m" : highlight(), *label;
+  int i, col;
+
+  for (i = 0; i < menu.count; i++) {
+    label = menu.items[i].label;
+    fprintf(out, "\033[%d;%dH\033[0;7m", menu.y + i, menu.x);
+    if (i == menu_item(mousex, mousey)) fprintf(out, "\033[0m%s", on);
+    col = put_text(out, " ", " " + 1, menu.x - 1, false);
+    for (col = put_text(out, label, strchr(label, '\0'), col, false); col < menu.x - 1 + menu.width; col++)
+      put_text(out, " ", " " + 1, col, false);
+  }
+  fputs("\033[0m", out);
+}
+
 static void draw(void)
 {
   FILE *out, *save = outfile;
@@ -405,7 +447,7 @@ static void draw(void)
   int y, col;
 
   scroll_to(top);	/* the size may have changed */
-  hover = node_at(mousex, mousey);
+  hover = hovered();
 
   out = memstream(&buf, &len);
   for (y = 0; y < height; y++) {
@@ -423,6 +465,8 @@ static void draw(void)
     free(text);
   }
 
+  draw_menu(out);
+
   outfile = memstream(&text, &tlen);
   if (*message) fputs(message, outfile);
   else if (selected) {
@@ -430,7 +474,7 @@ static void draw(void)
     fputs("Selected: ", outfile);
     printit(path);
     free(path);
-  } else fputs("Click a directory to open or close it, double click a file to edit it, q to quit", outfile);
+  } else fputs("Click a directory to open or close it, right click for a menu, q to quit", outfile);
   fclose(outfile);
   outfile = save;
   fprintf(out, "\033[%d;1H\033[0;7m\033[K", height+1);
@@ -564,7 +608,7 @@ static int run_editor(const char *path)
   return pid > 0 && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-static void edit(const struct node *n)
+static void edit(struct node *n)
 {
   char *name = node_path(n), *path;
   const char *problem;
@@ -585,6 +629,166 @@ static void edit(const struct node *n)
   }
   free(path);
   dirty = true;
+}
+
+/* ---- Menu ---- */
+
+static char *absolute_path(const struct node *n)
+{
+  char *path = node_path(n), *cwd, *full;
+
+  if (*path == '/') return path;
+  if ((cwd = getcwd(NULL, 0)) == NULL) return path;
+  full = xmalloc(strlen(cwd) + strlen(path) + 2);
+  if (!strcmp(path, ".")) strcpy(full, cwd);
+  else sprintf(full, "%s/%s", strcmp(cwd, "/") ? cwd : "", strncmp(path, "./", 2) ? path : path + 2);
+  free(cwd);
+  free(path);
+  return full;
+}
+
+/* Open with the program of the desktop, without waiting for it. */
+static void open_default(struct node *n)
+{
+  char *path;
+  int fds[2], null, error = 0;
+  pid_t pid;
+
+  dirty = true;
+  if (getenv("DISPLAY") == NULL && getenv("WAYLAND_DISPLAY") == NULL) {
+    snprintf(message, sizeof(message), "Not opened: no graphical session");
+    return;
+  }
+  if (pipe2(fds, O_CLOEXEC) < 0) {
+    snprintf(message, sizeof(message), "Not opened: %s", strerror(errno));
+    return;
+  }
+  path = absolute_path(n);
+  /* The child leaves at once, so that init and not tree waits for the program: */
+  if ((pid = fork()) == 0) {
+    if (fork() != 0) _exit(0);
+    setsid();
+    if ((null = open("/dev/null", O_RDWR)) >= 0) {
+      dup2(null, STDIN_FILENO);
+      dup2(null, STDOUT_FILENO);
+      dup2(null, STDERR_FILENO);
+    }
+    execlp("xdg-open", "xdg-open", path, (char *)NULL);
+    error = errno;
+    if (write(fds[1], &error, sizeof(error)) < 0) _exit(126);
+    _exit(127);
+  }
+  if (pid < 0) error = errno;
+  close(fds[1]);
+  /* Ends without data if xdg-open could run: */
+  if (pid > 0) {
+    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR);
+    while (read(fds[0], &error, sizeof(error)) < 0 && errno == EINTR);
+  }
+  close(fds[0]);
+  free(path);
+  if (error) snprintf(message, sizeof(message), "Not opened: xdg-open: %s", strerror(error));
+  else snprintf(message, sizeof(message), "Opening with the default program");
+}
+
+/* Ask the terminal to copy, with OSC 52.  Works over ssh, but some terminals ignore it. */
+static void terminal_copy(const char *s)
+{
+  static const char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const unsigned char *p = (const unsigned char *)s;
+  size_t len = strlen(s), i, size;
+  unsigned long bits;
+  char *buf;
+  FILE *out = memstream(&buf, &size);
+
+  fputs("\033]52;c;", out);
+  for (i = 0; i < len; i += 3) {
+    bits = (unsigned long)p[i] << 16;
+    if (i+1 < len) bits |= (unsigned long)p[i+1] << 8;
+    if (i+2 < len) bits |= p[i+2];
+    fputc(digits[bits >> 18], out);
+    fputc(digits[bits >> 12 & 63], out);
+    fputc(i+1 < len ? digits[bits >> 6 & 63] : '=', out);
+    fputc(i+2 < len ? digits[bits & 63] : '=', out);
+  }
+  fputs("\033\\", out);
+  fclose(out);
+  put(buf, size);
+  free(buf);
+}
+
+static void copy_path(struct node *n)
+{
+  static const char command[] =
+    "exec >/dev/null 2>&1; has() { command -v \"$1\"; }\n"
+    "if [ \"$WAYLAND_DISPLAY\" ] && has wl-copy; then wl-copy\n"
+    "elif [ \"$DISPLAY\" ] && has xclip; then xclip -selection clipboard\n"
+    "elif [ \"$DISPLAY\" ] && has xsel; then xsel -ib\n"
+    "else cat; exit 1; fi";
+  struct sigaction ignore = { .sa_handler = SIG_IGN }, old;
+  char *path = absolute_path(n);
+  bool copied = false;
+  FILE *fp = popen(command, "w");
+
+  if (fp != NULL) {
+    sigaction(SIGPIPE, &ignore, &old);
+    fputs(path, fp);
+    copied = pclose(fp) == 0;
+    sigaction(SIGPIPE, &old, NULL);
+  }
+  if (!copied) terminal_copy(path);
+  snprintf(message, sizeof(message), "%s: %s", copied ? "Copied" : "Copied, if the terminal allows it", path);
+  free(path);
+  dirty = true;
+}
+
+static void add_item(const char *label, void (*action)(struct node *))
+{
+  int width_needed = (int)strlen(label) + 2;
+
+  menu.items[menu.count].label = label;
+  menu.items[menu.count++].action = action;
+  if (menu.width < width_needed) menu.width = width_needed;
+}
+
+static void open_menu(struct node *n, int x, int y)
+{
+  menu.node = selected = n;
+  menu.count = menu.width = 0;
+  menu.pressed = -1;
+  if (can_open(n)) add_item(n->open ? "Close" : "Open", toggle);
+  if (n->info != NULL) {
+    if (!n->info->isdir) add_item("Open in the editor", edit);
+    add_item(n->info->isdir ? "Open in the file manager" : "Open with the default program", open_default);
+  }
+  add_item("Copy path", copy_path);
+
+  /* Below the name, or above it if there is no room: */
+  menu.x = x + menu.width - 1 <= width ? x : width - menu.width + 1;
+  if (menu.x < 1) menu.x = 1;
+  menu.y = y + menu.count <= height ? y + 1 : y - menu.count;
+  if (menu.y < 1) menu.y = 1;
+  *message = '\0';
+  clicked = NULL;
+  dirty = true;
+}
+
+static void close_menu(void)
+{
+  if (menu.count > 0) dirty = true;
+  menu.count = 0;
+}
+
+/* The left button while the menu is open. */
+static void click_menu(int item, bool press)
+{
+  if (press) {
+    menu.pressed = item;
+    if (item < 0) close_menu();
+  } else if (item >= 0 && item == menu.pressed) {
+    close_menu();
+    menu.items[item].action(menu.node);
+  }
 }
 
 /* ---- Events ---- */
@@ -632,17 +836,28 @@ static void background(const char *s)
 
 static void mouse(int button, int x, int y, bool press)
 {
+  struct node *n;
+
   switch (button & ~28) {	/* ignore shift, meta and control */
   case 64:
+    close_menu();
     scroll_to(top > WHEEL_ROWS ? top - WHEEL_ROWS : 0);
     break;
   case 65:
+    close_menu();
     scroll_to(top + WHEEL_ROWS);
     break;
   case 0:
-    click(node_at(x, y), press);
+    if (menu.count > 0) click_menu(menu_item(x, y), press);
+    else click(node_at(x, y), press);
+    break;
+  case 2:
+    if (!press) break;
+    close_menu();
+    if ((n = node_at(x, y)) != NULL) open_menu(n, x, y);
     break;
   }
+  if (menu.count > 0 && menu_item(x, y) != menu_item(mousex, mousey)) dirty = true;
   mousex = x;
   mousey = y;
 }
@@ -678,6 +893,7 @@ static void loop(void)
   struct node *oldselected;
   bool oldbg;
   ssize_t got;
+  int ready;
 
   p.fd = tty;
   resized = 1;
@@ -685,13 +901,21 @@ static void loop(void)
     if (resized) {
       resized = 0;
       get_size();
+      menu.count = 0;
       dirty = true;
     }
     if (dirty) draw();
     dirty = false;
 
-    /* The timeout covers a signal that arrives just before poll(): */
-    if (poll(&p, 1, 1000) <= 0) continue;
+    /* The timeout covers a signal that arrives just before poll(), and tells
+       the escape key from the start of an event: */
+    if ((ready = poll(&p, 1, len > 0 ? 50 : 1000)) <= 0) {
+      if (ready == 0 && len == 1) {
+	close_menu();
+	len = 0;
+      }
+      continue;
+    }
     if ((got = read(tty, buf + len, sizeof(buf) - 1 - len)) <= 0) {
       if (got < 0 && errno == EINTR) continue;
       return;
@@ -706,7 +930,7 @@ static void loop(void)
     oldbg = lightbg;
     for (used = 0; used < len && !stopped && (n = event(buf + used, len - used)) > 0; used += n);
     memmove(buf, buf + used, len -= used);
-    if (top != oldtop || selected != oldselected || lightbg != oldbg || node_at(mousex, mousey) != hover)
+    if (top != oldtop || selected != oldselected || lightbg != oldbg || hovered() != hover)
       dirty = true;
   }
 }
