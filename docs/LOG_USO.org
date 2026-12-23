@@ -9,22 +9,25 @@ Este arquivo é público. Não incluir nomes de arquivos ou diretórios pessoais
 * Instalação e rollback
 
 A versão modificada fica em =~/.local/bin/tree=, que vem antes de ~/usr/bin~
-no ~PATH~. O ~tree~ do Debian, em ~/usr/bin/tree~, não é alterado.
+no ~PATH~, e o manual em =~/.local/share/man/man1/tree.1=. O ~tree~ do Debian,
+em ~/usr/bin/tree~, não é alterado.
 
 Instalar ou atualizar, a partir da ~main~:
 
 #+begin_src sh
-make -C tree clean all && install -m 755 tree/tree ~/.local/bin/tree
+./install_local.sh
+hash -r
 #+end_src
 
 Voltar ao ~tree~ do Debian:
 
 #+begin_src sh
-rm ~/.local/bin/tree
+rm ~/.local/bin/tree ~/.local/share/man/man1/tree.1
 hash -r
 #+end_src
 
-Conferir qual está em uso: ~type tree~.
+Conferir qual está em uso: ~type tree~ e ~tree --version~, que mostra o commit
+instalado. O final ~-dirty~ indica mudanças fora de um commit.
 
 * Versões instaladas
 
