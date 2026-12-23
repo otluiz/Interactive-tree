@@ -39,6 +39,7 @@ instalado. O final ~-dirty~ indica mudanças fora de um commit.
 | 2026-12-22 | ~408a542~ | commit no ~--version~ e manual instalado        |
 | 2026-12-22 | ~b15a647~ | manual explica como voltar ao ~tree~ do Debian   |
 | 2026-12-22 | ~1a3610a~ | menu mostra qual editor será aberto              |
+| 2026-12-22 | ~f0b5c3a~ | ~nano~ como quarta opção do menu                  |
 
 * Ocorrências
 
