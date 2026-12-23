@@ -823,10 +823,25 @@ binários.
 
 Nenhum editor é fixado no código: a escolha é do usuário (M4.3).
 
-*** TODO M4.5 — Avaliar menu com o botão direito
+*** DONE M4.5 — Avaliar menu com o botão direito
 
 Sugestão de Othon em 2026-12-22. Definir as ações antes de implementar;
 copiar, mover e apagar estão fora do escopo do projeto (README).
+
+Resultado: implementado com três ações por item.
+
+| Arquivo                          | Diretório                 |
+|----------------------------------+---------------------------|
+| abrir no editor                  | abrir ou fechar           |
+| abrir com o programa padrão      | abrir no gerenciador      |
+| copiar o caminho                 | copiar o caminho          |
+
+- ~xdg-open~ roda separado do ~tree~, que não espera por ele.
+- O caminho é copiado com ~wl-copy~, ~xclip~ ou ~xsel~. Sem nenhum deles, é
+  pedido ao terminal (OSC 52), que pode ignorar; a mensagem avisa.
+- Escape, a roda ou um clique fora fecham o menu.
+- Fica em um PR próprio, para poder sair da proposta ao upstream.
+- ~pipe2()~ e ~xdg-open~ não existem no macOS: avaliar em M6.3.
 
 ** M5 — Compatibilidade e testes
 
@@ -914,9 +929,10 @@ arquivos ou diretórios pessoais.
 
 * Próxima sessão
 
-** NEXT M4.5 — Avaliar menu com o botão direito
+** M5.17 — Uso local em produção
 
-Continuar também o uso local (M5.17) e registrar em ~docs/LOG_USO.org~.
+Usar no dia a dia e registrar em ~docs/LOG_USO.org~. Em paralelo, os itens de
+M5 que ainda não têm teste: SSH (M5.15) e ~tmux~ em terminal real (M5.16).
 
 * Histórico de commits
 
@@ -1009,5 +1025,5 @@ ao mantenedor do upstream. Tarefa: M5.17.
 A próxima atividade é:
 
 #+begin_example
-M4.5 — Avaliar menu com o botão direito
+M5.17 — Uso local em produção
 #+end_example
