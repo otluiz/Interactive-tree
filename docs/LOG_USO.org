@@ -30,8 +30,9 @@ Conferir qual está em uso: ~type tree~.
 
 | Data       | Commit    | Observação                                      |
 |------------+-----------+-------------------------------------------------|
-| 2026-12-22 | ~c98a6ee~ | primeira instalação (M1 a M3); rollback testado |
-| 2026-12-22 | ~80d0e56~ | abrir arquivos no editor com duplo clique (M4)     |
+| 2026-12-22 | ~816ee98~ | primeira instalação (M1 a M3); rollback testado |
+| 2026-12-22 | ~9310506~ | abrir arquivos no editor com duplo clique (M4)     |
+| 2026-12-22 | ~5e58368~ | menu com o botão direito (M4.5)                 |
 
 * Ocorrências
 
