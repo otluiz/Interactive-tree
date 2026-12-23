@@ -467,6 +467,7 @@ is used to denote the separation of the filename from the link.
 Browse the tree with the mouse: clicking a directory opens or closes it, one
 level at a time.  Directories that can be opened have a mark before the name;
 links to directories only with \fB-l\fP.  Opening a directory reads it again.
+Double clicking a text file opens it in the editor.
 With \fB-L\fP, \fIlevel\fP levels are open at the start.
 Requires a terminal, and cannot be used with \fB-J\fP, \fB-X\fP, \fB-H\fP,
 \fB-o\fP, \fB-N\fP, \fB-R\fP, \fB--du\fP, \fB--prune\fP, \fB--matchdirs\fP,
@@ -537,6 +538,8 @@ share the same comment.
 \fBTZ\fP			Timezone for timefmt output, see \fBstrftime\fP(3).
 .br
 \fBSTDDATA_FD\fP	Enable the stddata feature, optionally set descriptor to use.
+.br
+\fBVISUAL\fP, \fBEDITOR\fP	Editor for \fB--interactive\fP, VISUAL is used first.
 
 .SH AUTHOR
 Steve Baker (Steve.Baker.llc@gmail.com)
