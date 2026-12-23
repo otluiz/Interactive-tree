@@ -547,9 +547,7 @@ Algumas decisões serão deliberadamente deixadas para a fase de investigação.
 
 ### Interação
 
-* O duplo clique abrirá o arquivo?
-
-Decidido no M0: um clique em um diretório abre ou fecha apenas aquele diretório, um nível por vez; o nome sob o mouse recebe um fundo colorido, como no Emacs.
+Decidido no M0: um clique em um diretório abre ou fecha apenas aquele diretório, um nível por vez; um duplo clique em um arquivo de texto o abre no editor (`$VISUAL` ou `$EDITOR`); o nome sob o mouse recebe um fundo colorido, como no Emacs.
 
 ### Renderização
 
@@ -562,10 +560,9 @@ Decidido no M0: sem `--interactive`, a listagem tradicional não é alterada; li
 
 ### Arquivos
 
-* Qual comando deverá abrir um arquivo?
-* O comportamento deverá depender de `xdg-open`?
-* Como lidar com arquivos executáveis?
-* Como tratar permissões?
+* Usar `xdg-open` para arquivos que não são de texto?
+
+Decidido no M4: arquivos nunca são executados; binários e arquivos sem permissão não são abertos, e o motivo aparece na última linha.
 
 ### Navegação por teclado
 
