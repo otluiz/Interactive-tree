@@ -62,6 +62,7 @@ tree \- list contents of directories in a tree-like format.
 [\fB--selinux\fP]
 [\fB--condense\fP]
 [\fB--compress\fP[\fB=\fP]\fI#\fP]
+[\fB--interactive\fP]
 [\fB--version\fP]
 [\fB--help\fP]
 [\fB--\fP] [\fIdirectory\fP ...]
@@ -461,6 +462,14 @@ is used to denote the separation of the filename from the link.
 
 .SH MISC OPTIONS
 
+.TP
+.B --interactive
+Browse the tree with the mouse: clicking a directory opens or closes it, one
+level at a time.  With \fB-L\fP, \fIlevel\fP levels are open at the start.
+Requires a terminal, and cannot be used with \fB-J\fP, \fB-X\fP, \fB-H\fP,
+\fB-o\fP, \fB-N\fP, \fB-R\fP, \fB--du\fP, \fB--prune\fP, \fB--matchdirs\fP,
+\fB--condense\fP, \fB--fromfile\fP or \fB--fromtabfile\fP.
+.PP
 .TP
 .B --opt-toggle
 Enables option "toggling".  Turns on the ability to toggle options such as -a,

@@ -95,7 +95,7 @@ struct Flags {
   bool noindent, force_color, nocolor, xdev, noreport, nolinks;
   bool ignorecase, matchdirs, fromfile, metafirst, gitignore, showinfo;
   bool reverse, fflinks, htmloffset, acl, selinux, condense_singletons;
-  bool colorize, ansilines, linktargetcolor, remove_space;
+  bool colorize, ansilines, linktargetcolor, remove_space, interactive;
   int flimit, compress_indent;
 };
 

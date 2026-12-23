@@ -709,9 +709,17 @@ Resultado: base 2.3.2, importada sem alterações em ~tree/~ (commit
 ~1a41b51~ do upstream). Para ver tudo o que o projeto mudou, comparar ~tree/~
 com o commit de importação.
 
-*** NEXT M1.1 — Criar opção --interactive
+*** DONE M1.1 — Criar opção --interactive
 
-*** TODO M1.2 — Implementar renderer interativo mínimo
+Resultado: ~tree~ reconhece ~--interactive~ e rejeita as combinações
+decididas em M0.10, além de ~--condense~ e ~--fromtabfile~, da 2.3.2. A
+verificação ocorre antes de ~setoutput()~, para que ~-o~ não apague o arquivo
+quando a combinação é rejeitada. Combinações válidas terminam com
+~not implemented yet~ até M1.2.
+
+Teste: ~make -C tree && tests/interactive_options.sh~.
+
+*** NEXT M1.2 — Implementar renderer interativo mínimo
 
 *** TODO M1.3 — Renderizar árvore em modo interativo
 
@@ -849,10 +857,12 @@ arquivos ou diretórios pessoais.
 
 * Próxima sessão
 
-** NEXT M1.1 — Criar opção --interactive
+** NEXT M1.2 — Implementar renderer interativo mínimo
 
-Em ~tree/tree.c~: opção em ~struct Flags~, reconhecimento em ~main()~,
-~usage()~, página de manual e erros das combinações decididas em M0.10.
+Criar ~tree/interactive.c~ com os nós próprios (M0.6), a captura das linhas
+(M0.7) e o controle do terminal (M0.8 e M0.9), e trocar o aviso
+~not implemented yet~ em ~main()~. ~--hyperlink~ acrescenta sequências OSC 8
+ao nome: ignorá-las ao medir a largura.
 
 * Histórico de commits
 
@@ -945,5 +955,5 @@ ao mantenedor do upstream. Tarefa: M5.17.
 A próxima atividade é:
 
 #+begin_example
-M1.1 — Criar opção --interactive
+M1.2 — Implementar renderer interativo mínimo
 #+end_example
