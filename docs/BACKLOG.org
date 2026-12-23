@@ -837,16 +837,16 @@ Investigar ~xdg-open~ e alternativas.
 
 *** TODO M5.16 — tmux
 
-*** TODO M5.17 — Uso local em produção
+*** DOING M5.17 — Uso local em produção
 
 Usar a versão modificada como o ~tree~ do dia a dia e registrar o resultado.
 
-- [ ] Instalar em =~/.local/bin/tree=, sem tocar em ~/usr/bin/tree~, que
+- [X] Instalar em =~/.local/bin/tree=, sem tocar em ~/usr/bin/tree~, que
   pertence ao pacote Debian
-- [ ] Conferir com ~type -a tree~ qual versão é executada
-- [ ] Testar o rollback: remover =~/.local/bin/tree= e confirmar que o
+- [X] Conferir com ~type -a tree~ qual versão é executada
+- [X] Testar o rollback: remover =~/.local/bin/tree= e confirmar que o
   ~tree~ do Debian volta a ser usado
-- [ ] Criar ~docs/LOG_USO.org~ e registrar cada ocorrência
+- [X] Criar ~docs/LOG_USO.org~ e registrar cada ocorrência
 - [ ] Resumir o log para a proposta ao upstream (M7.1)
 
 Cada entrada do log: data, commit em uso, terminal, comando, o que se
@@ -892,7 +892,7 @@ arquivos ou diretórios pessoais.
 ** NEXT M4.1 — Abrir arquivo
 
 Decidir primeiro M4.3 (~xdg-open~ ou editor) e M2.5 (clique simples ou
-duplo). O uso local (M5.17) já pode começar.
+duplo). O uso local (M5.17) começou em 2026-12-22.
 
 * Histórico de commits
 
