@@ -55,3 +55,23 @@ topo.
 - aconteceu:
 - correção:
 #+end_example
+
+** 2026-12-22 — opções do menu com programas de verdade
+- commit: ~f0b5c3a~ (~nano~); "Open in a window" em uma versão anterior
+- terminal: Konsole 22.12.3, X11; depois, uma janela fora do Konsole (qual, a
+  confirmar)
+- comando: ~tree --interactive~, botão direito em um arquivo
+- esperado: a quarta opção abre o ~nano~ no terminal; "Open in a window" abre o
+  programa padrão
+- aconteceu: como esperado; fora do Konsole, também funcionou normalmente
+- correção: nenhuma
+
+** 2026-12-22 — duplo clique abre o ~nano~ em vez do Emacs
+- commit: ~b15a647~
+- terminal: Konsole 22.12.3, X11, aberto antes de o ~EDITOR~ entrar no
+  =~/.bashrc=
+- comando: ~tree --interactive~, duplo clique em um arquivo
+- esperado: ~emacs -nw~
+- aconteceu: ~nano~, porque o ~bash~ só lê o =~/.bashrc= quando o terminal abre
+- correção: =source ~/.bashrc= ou um terminal novo; o menu passou a mostrar
+  qual editor será aberto (~1a3610a~)

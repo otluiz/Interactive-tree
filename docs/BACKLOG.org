@@ -895,6 +895,23 @@ Cada entrada do log: data, commit em uso, terminal, comando, o que se
 esperava, o que aconteceu e a correção, se houver. Não incluir nomes de
 arquivos ou diretórios pessoais.
 
+*** TODO M5.18 — Cobrir o que os testes automáticos não verificam
+
+Os testes de ~tests/~ rodam em um terminal simulado e trocam o editor, o
+~nano~, o ~xdg-open~ e o ~xclip~ por programas falsos. Falta conferir em uso
+real, e registrar em ~docs/LOG_USO.org~:
+
+- [X] Quarta opção do menu com o ~nano~ de verdade, no Konsole (2026-12-22)
+- [X] "Open in a window" com o ~xdg-open~ de verdade, no Konsole (2026-12-22)
+- [ ] "Copy path" no Konsole sem ~xclip~: depende de o terminal aceitar OSC 52
+- [ ] "Copy path" com ~xclip~, ~xsel~ e ~wl-copy~ de verdade
+- [ ] Outros terminais além do Konsole, anotando o nome e a versão
+- [ ] Sessão Wayland (até aqui, só X11)
+- [ ] SSH (M5.15)
+- [ ] ~tmux~ em terminal real (M5.16) e ~screen~
+- [ ] Vazamentos de memória: o AddressSanitizer roda sem essa detecção
+- [ ] Compilar e testar fora do Linux, como no macOS (M6.3)
+
 ** M6 — Avaliação arquitetural
 
 *** TODO M6.1 — Avaliar impacto no código original
@@ -934,7 +951,8 @@ arquivos ou diretórios pessoais.
 ** M5.17 — Uso local em produção
 
 Usar no dia a dia e registrar em ~docs/LOG_USO.org~. Em paralelo, os itens de
-M5 que ainda não têm teste: SSH (M5.15) e ~tmux~ em terminal real (M5.16).
+M5.18, que os testes automáticos não verificam: "Copy path" no Konsole, outros
+terminais, SSH e ~tmux~.
 
 * Histórico de commits
 
