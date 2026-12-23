@@ -26,6 +26,7 @@
 extern struct Flags flag;
 extern FILE *outfile;
 extern int *dirs;
+extern const char *charset;
 extern ssize_t Level;
 extern int (*topsort)(struct _info **, struct _info **);
 extern struct ignorefile *filterstack;
@@ -50,12 +51,14 @@ struct row {
   size_t line;
 };
 
+static struct node *roots;
+static size_t nroots;
 static struct row *rows;
 static size_t nrows, maxrows, top;
 static int height, width;	/* of the area used by the tree */
 static int mousex, mousey;	/* 1-based, 0 until the mouse moves */
 static struct node *hover, *selected;
-static bool lightbg;
+static bool lightbg, dirty;
 
 static int tty = -1;
 static bool active;
@@ -128,8 +131,9 @@ static bool can_open(const struct node *n)
   const struct node *root = n;
 
   while (root->parent != NULL) root = root->parent;
-  return n->info->isdir && (n->info->lnk == NULL || flag.l)
-      && !(flag.xdev && n->info->dev != root->info->ldev);
+  if (n->info == NULL || !n->info->isdir) return false;
+  return n == root || ((n->info->lnk == NULL || flag.l)
+      && !(flag.xdev && n->info->dev != root->info->ldev));
 }
 
 static void open_levels(struct node *n, ssize_t levels)
@@ -144,15 +148,37 @@ static void open_levels(struct node *n, ssize_t levels)
     if (can_open(&n->kids[i]) && n->kids[i].info->lnk == NULL) open_levels(&n->kids[i], levels - 1);
 }
 
-static struct node *new_roots(char **dirname, size_t *count)
+/* Forget the contents of n, so that opening it again shows what is there then. */
+static void close_node(struct node *n)
 {
-  struct node *roots;
+  struct _info **dir;
+  size_t i;
+
+  if (n->nkids > 0) {
+    dir = xmalloc((n->nkids + 1) * sizeof(*dir));
+    for (i = 0; i < n->nkids; i++) {
+      close_node(&n->kids[i]);
+      dir[i] = n->kids[i].info;
+    }
+    dir[i] = NULL;
+    free_dir(dir);
+    free(n->kids);
+  }
+  free(n->err);
+  n->kids = NULL;
+  n->nkids = 0;
+  n->err = NULL;
+  n->open = false;
+}
+
+static void new_roots(char **dirname)
+{
   struct stat st;
   size_t i, len;
 
-  for (*count = 0; dirname[*count] != NULL; (*count)++);
-  roots = xmalloc(*count * sizeof(*roots));
-  for (i = 0; i < *count; i++) {
+  for (nroots = 0; dirname[nroots] != NULL; nroots++);
+  roots = xmalloc(nroots * sizeof(*roots));
+  for (i = 0; i < nroots; i++) {
     if (flag.f)
       for (len = strlen(dirname[i]); len > 1 && dirname[i][len-1] == '/'; ) dirname[i][--len] = '\0';
     roots[i] = (struct node){ .name = dirname[i], .open = true };
@@ -161,10 +187,10 @@ static struct node *new_roots(char **dirname, size_t *count)
       roots[i].info = xmalloc(sizeof(struct _info));
       *roots[i].info = *stat2info(&st);
       roots[i].info->name = "";
+      roots[i].info->isdir = stat(dirname[i], &st) == 0 && S_ISDIR(st.st_mode);
       open_levels(&roots[i], Level + 1);
     }
   }
-  return roots;
 }
 
 static void add_row(struct node *n, size_t line)
@@ -183,7 +209,34 @@ static void add_rows(struct node *n)
   if (n->open) for (i = 0; i < n->nkids; i++) add_rows(&n->kids[i]);
 }
 
+static void set_rows(void)
+{
+  size_t i;
+
+  nrows = 0;
+  for (i = 0; i < nroots; i++) add_rows(&roots[i]);
+}
+
+static void toggle(struct node *n)
+{
+  if (n->open) close_node(n);
+  else open_levels(n, 1);
+  hover = NULL;		/* may have been freed */
+  set_rows();
+  dirty = true;
+}
+
 /* ---- Drawing ---- */
+
+/* Shows that a click opens or closes the directory. */
+static const char *mark(const struct node *n)
+{
+  bool utf8 = charset && (!strcasecmp(charset, "UTF-8") || !strcasecmp(charset, "utf8"));
+
+  if (!can_open(n)) return "";
+  if (n->open) return utf8 ? "\342\226\276 " : "- ";
+  return utf8 ? "\342\226\270 " : "+ ";
+}
 
 static FILE *memstream(char **buf, size_t *len)
 {
@@ -198,7 +251,7 @@ static FILE *memstream(char **buf, size_t *len)
 
 /*
  * Draw a row in memory with the functions of the normal listing, which write to
- * outfile.  The file name is between the offsets *from and *to.
+ * outfile.  The mark and file name are between the offsets *from and *to.
  */
 static char *render(const struct row *r, size_t *from, size_t *to)
 {
@@ -234,6 +287,7 @@ static char *render(const struct row *r, size_t *from, size_t *to)
     unix_printinfo(dir, n->info, level);
     fflush(outfile);
     *from = len;
+    fputs(mark(n), outfile);
     unix_printfile(dir, flag.f ? path : n->name, n->info, 0);
     fflush(outfile);
     *to = len;
@@ -370,7 +424,7 @@ static void draw(void)
     fputs("Selected: ", outfile);
     printit(path);
     free(path);
-  } else fputs("Click a name to select it, wheel to scroll, q to quit", outfile);
+  } else fputs("Click a directory to open or close it, wheel to scroll, q to quit", outfile);
   fclose(outfile);
   outfile = save;
   fprintf(out, "\033[%d;1H\033[0;7m\033[K", height+1);
@@ -458,6 +512,8 @@ static void background(const char *s)
 
 static void mouse(int button, int x, int y, bool press)
 {
+  struct node *n;
+
   switch (button & ~28) {	/* ignore shift, meta and control */
   case 64:
     scroll_to(top > WHEEL_ROWS ? top - WHEEL_ROWS : 0);
@@ -466,7 +522,9 @@ static void mouse(int button, int x, int y, bool press)
     scroll_to(top + WHEEL_ROWS);
     break;
   case 0:
-    if (press && node_at(x, y)) selected = node_at(x, y);
+    if (!press || (n = node_at(x, y)) == NULL) break;
+    selected = n;
+    if (can_open(n)) toggle(n);
     break;
   }
   mousex = x;
@@ -502,7 +560,7 @@ static void loop(void)
   char buf[4096];
   size_t len = 0, used, n, oldtop;
   struct node *oldselected;
-  bool oldbg, dirty = true;
+  bool oldbg;
   ssize_t got;
 
   p.fd = tty;
@@ -532,17 +590,15 @@ static void loop(void)
     oldbg = lightbg;
     for (used = 0; used < len && !stopped && (n = event(buf + used, len - used)) > 0; used += n);
     memmove(buf, buf + used, len -= used);
-    dirty = top != oldtop || selected != oldselected || lightbg != oldbg || node_at(mousex, mousey) != hover;
+    if (top != oldtop || selected != oldselected || lightbg != oldbg || node_at(mousex, mousey) != hover)
+      dirty = true;
   }
 }
 
 void interactive(char **dirname)
 {
-  struct node *roots;
-  size_t count, i;
-
-  roots = new_roots(dirname, &count);
-  for (i = 0; i < count; i++) add_rows(&roots[i]);
+  new_roots(dirname);
+  set_rows();
 
   setup_terminal();
   loop();
