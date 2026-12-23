@@ -613,6 +613,9 @@ int main(int argc, char **argv)
 
   if (showversion) {
     print_version(true);
+#ifdef BUILD	/* set by install_local.sh */
+    fprintf(outfile, "2.3.2-interactive %s\n", BUILD);
+#endif
     exit(EXIT_SUCCESS);
   }
 

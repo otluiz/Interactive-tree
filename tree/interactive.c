@@ -66,7 +66,7 @@ static char message[512];		/* shown on the last line until the next click */
 static bool lightbg, dirty;
 
 /* The menu of the right button, closed if it has no items: */
-#define MENU_ITEMS 3
+#define MENU_ITEMS 4
 static struct {
   struct node *node;
   struct {
@@ -576,18 +576,56 @@ static const char *not_text(const char *path)
   return memchr(buf, '\0', (size_t)n) ? "Binary file" : NULL;
 }
 
-/* Run the editor on path and wait for it.  Returns its exit status. */
-static int run_editor(const char *path)
+#define DEFAULT_EDITOR "$(command -v editor || command -v nano || echo vi)"
+
+/* The editor chosen by the user, or NULL. */
+static const char *user_editor(void)
+{
+  const char *editor = getenv("VISUAL");
+
+  if (editor == NULL || *editor == '\0') editor = getenv("EDITOR");
+  return editor && *editor ? editor : NULL;
+}
+
+/* What to call the editor in the menu.  On Debian "editor" is a link to the real one. */
+static const char *editor_name(void)
+{
+  static char name[64];
+  FILE *fp;
+
+  if (user_editor() != NULL) return user_editor();
+  if (*name == '\0') {
+    strcpy(name, "default");
+    if ((fp = popen("basename \"$(readlink -f \"" DEFAULT_EDITOR "\")\" 2>/dev/null", "r")) != NULL) {
+      if (fgets(name, sizeof(name), fp) == NULL || *name == '\n') strcpy(name, "default");
+      pclose(fp);
+    }
+    name[strcspn(name, "\n")] = '\0';
+  }
+  return name;
+}
+
+/* Whether to offer nano too: it is installed, and is not the editor already. */
+static bool offer_nano(void)
+{
+  static int installed = -1;
+  const char *name = editor_name(), *p;
+  size_t len = strcspn(name, " ");
+
+  for (p = name + len; p > name && p[-1] != '/'; p--);
+  if (name + len - p == 4 && !strncmp(p, "nano", 4)) return false;
+  if (installed < 0) installed = system("command -v nano >/dev/null 2>&1") == 0;
+  return installed;
+}
+
+/* Run editor on path and wait for it.  Returns its exit status. */
+static int run_editor(const char *editor, const char *path)
 {
   struct sigaction ignore = { .sa_handler = SIG_IGN }, oldint, oldquit;
-  const char *editor = getenv("VISUAL");
   char *command;
   int status = -1;
   pid_t pid;
 
-  if (editor == NULL || *editor == '\0') editor = getenv("EDITOR");
-  if (editor == NULL || *editor == '\0')
-    editor = "$(command -v editor || command -v nano || echo vi)";
   /* The editor may have arguments, so the shell splits it, but not the path: */
   command = xmalloc(strlen(editor) + sizeof(" \"$1\""));
   sprintf(command, "%s \"$1\"", editor);
@@ -608,7 +646,7 @@ static int run_editor(const char *path)
   return pid > 0 && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-static void edit(struct node *n)
+static void edit_with(const char *editor, struct node *n)
 {
   char *name = node_path(n), *path;
   const char *problem;
@@ -622,13 +660,23 @@ static void edit(struct node *n)
   if ((problem = not_text(path)) != NULL) snprintf(message, sizeof(message), "Not opened: %s", problem);
   else {
     restore_terminal();
-    status = run_editor(path);
+    status = run_editor(editor, path);
     enter_screen();
     resized = 1;
     if (status != 0) snprintf(message, sizeof(message), "The editor failed (status %d), check $VISUAL and $EDITOR", status);
   }
   free(path);
   dirty = true;
+}
+
+static void edit(struct node *n)
+{
+  edit_with(user_editor() ? user_editor() : DEFAULT_EDITOR, n);
+}
+
+static void edit_nano(struct node *n)
+{
+  edit_with("nano", n);
 }
 
 /* ---- Menu ---- */
@@ -744,7 +792,7 @@ static void copy_path(struct node *n)
 
 static void add_item(const char *label, void (*action)(struct node *))
 {
-  int width_needed = (int)strlen(label) + 2;
+  int width_needed = put_text(NULL, label, strchr(label, '\0'), 0, false) + 2;
 
   menu.items[menu.count].label = label;
   menu.items[menu.count++].action = action;
@@ -753,15 +801,21 @@ static void add_item(const char *label, void (*action)(struct node *))
 
 static void open_menu(struct node *n, int x, int y)
 {
+  static char edit_label[64];
+
   menu.node = selected = n;
   menu.count = menu.width = 0;
   menu.pressed = -1;
   if (can_open(n)) add_item(n->open ? "Close" : "Open", toggle);
   if (n->info != NULL) {
-    if (!n->info->isdir) add_item("Open in the editor", edit);
-    add_item(n->info->isdir ? "Open in the file manager" : "Open with the default program", open_default);
+    if (!n->info->isdir) {
+      snprintf(edit_label, sizeof(edit_label), "Edit here (%.40s)", editor_name());
+      add_item(edit_label, edit);
+    }
+    add_item(n->info->isdir ? "Open in the file manager" : "Open in a window", open_default);
   }
   add_item("Copy path", copy_path);
+  if (n->info != NULL && !n->info->isdir && offer_nano()) add_item("Edit here (nano)", edit_nano);
 
   /* Below the name, or above it if there is no room: */
   menu.x = x + menu.width - 1 <= width ? x : width - menu.width + 1;
