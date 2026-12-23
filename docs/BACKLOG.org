@@ -909,10 +909,10 @@ real, e registrar em ~docs/LOG_USO.org~:
 - [X] "Copy path" com ~xclip~: funcionou no Konsole e no GNOME Terminal
   (2026-12-22)
 - [X] Copiar também para a seleção PRIMARY, de onde o xterm cola
-- [ ] Conferir essa cópia no xterm de verdade, com o botão do meio
+- [X] Conferir essa cópia no xterm de verdade, com o botão do meio (2026-12-22)
 - [ ] "Copy path" com ~xsel~ e ~wl-copy~ de verdade
 - [X] GNOME Terminal 3.46.8 (2026-12-22)
-- [X] xterm 379: tudo no menu, menos "Copy path" (2026-12-22)
+- [X] xterm 379: as quatro opções do menu (2026-12-22)
 - [ ] Outros terminais, anotando o nome e a versão
 - [ ] Sessão Wayland (até aqui, só X11)
 - [ ] SSH (M5.15)
