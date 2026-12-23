@@ -903,10 +903,13 @@ real, e registrar em ~docs/LOG_USO.org~:
 
 - [X] Quarta opção do menu com o ~nano~ de verdade, no Konsole (2026-12-22)
 - [X] "Open in a window" com o ~xdg-open~ de verdade, no Konsole (2026-12-22)
-- [ ] "Copy path" no Konsole sem ~xclip~: depende de o terminal aceitar OSC 52
+- [X] "Copy path" sem ~xclip~: não funcionou no Konsole, no GNOME Terminal nem no
+  xterm (2026-12-22)
+- [ ] Corrigir "Copy path" sem ~xclip~, ou avisar claramente que não copiou
 - [ ] "Copy path" com ~xclip~, ~xsel~ e ~wl-copy~ de verdade
 - [X] GNOME Terminal 3.46.8 (2026-12-22)
-- [ ] Outros terminais, como o ~xterm~, anotando o nome e a versão
+- [X] xterm 379: tudo no menu, menos "Copy path" (2026-12-22)
+- [ ] Outros terminais, anotando o nome e a versão
 - [ ] Sessão Wayland (até aqui, só X11)
 - [ ] SSH (M5.15)
 - [ ] ~tmux~ em terminal real (M5.16) e ~screen~

@@ -56,6 +56,16 @@ topo.
 - correção:
 #+end_example
 
+** 2026-12-22 — "Copy path" não copia em nenhum dos três terminais
+- commit: ~f0b5c3a~
+- terminal: Konsole 22.12.3, GNOME Terminal 3.46.8 e xterm 379, X11, sem
+  ~xclip~ nem ~xsel~ instalados
+- comando: ~tree --interactive~, botão direito em um arquivo, "Copy path"
+- esperado: o caminho do arquivo na área de transferência
+- aconteceu: nada foi copiado; no xterm, as outras três opções funcionaram
+- correção: pendente (M5.18). Sem esses programas, a cópia é só um pedido ao
+  terminal (OSC 52), que não informa se foi aceito
+
 ** 2026-12-22 — opções do menu com programas de verdade
 - commit: ~f0b5c3a~ (~nano~); "Open in a window" em uma versão anterior
 - terminal: Konsole 22.12.3 e GNOME Terminal 3.46.8, X11
