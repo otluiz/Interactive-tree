@@ -3,7 +3,7 @@
 
 Usage: make -C tree && tests/interactive_screen.py [path of the tree binary]
 """
-import fcntl, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
+import fcntl, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
 
 TREE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else
                        os.path.join(os.path.dirname(__file__), "../tree/tree"))
@@ -18,7 +18,7 @@ failed = 0
 def check(name, ok, detail=""):
     global failed
     failed += not ok
-    print("ok  " if ok else "FAIL", name, "" if ok else detail)
+    print("ok  " if ok else "FAIL", name, "" if ok else detail, flush=True)
 
 
 def plain(s):
@@ -88,6 +88,9 @@ def move(x, y): return f"\033[<35;{x};{y}M"
 def click(x, y): return f"\033[<0;{x};{y}M\033[<0;{x};{y}m"
 
 
+def double(x, y): return click(x, y) * 2
+
+
 def listing(*args):
     out = subprocess.run([TREE, "--noreport", *args], env=ENV, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     return plain(out.stdout.decode()).splitlines()
@@ -105,7 +108,7 @@ def write(name, text):
         f.write(text)
 
 
-def main():
+def make_files():
     files(["r/alpha/deep/z.txt", "r/alpha/keep.o", "r/alpha/x.o", "r/beta/one", "r/beta/two", "r/.hid/h",
            "r/ação.txt", "r/日本.txt", "r/new\nline", "r/sp ace", "r/z", "s/only"])
     os.symlink("alpha", "r/link")
@@ -114,6 +117,8 @@ def main():
     write("r/.info", "z\n\tfirst\n\tsecond\nbeta\n\tsingle\n")
     write("ignore", "one\n")
 
+
+def test_listing():
     # Everything open, the screen must equal the normal listing.
     for args in ([], ["-a"], ["-d"], ["-f"], ["-F"], ["-C"], ["-A"], ["-i"], ["-Q"], ["-p", "-h"], ["-p", "--metafirst"],
                  ["--gitignore"], ["--gitfile=ignore"], ["--gitfile=ignore", "--gitignore"], ["--info"],
@@ -129,7 +134,8 @@ def main():
     check("one level by default", bare(s.screen()) == listing("-L", "1", "r/"), s.screen())
     s.quit()
 
-    # Hover and selection.
+
+def test_mouse():
     s = Session("r", "s")
     y = s.row_of("ação.txt")
     s.send(move(5, y))
@@ -161,7 +167,8 @@ def main():
     check("comment lines are not files", s.status().startswith("Click"), s.status())
     s.quit()
 
-    # Opening and closing.
+
+def test_open_close():
     s = Session("r")
     first = s.screen()
     check("marks", [t for t in first if "▸" in t or "▾" in t] == ["▾ r", "├── ▸ alpha", "├── ▸ beta"], first)
@@ -203,7 +210,75 @@ def main():
     s.quit()
     os.remove("r/beta/up")
 
-    # Small screens and scrolling.
+
+def test_editor():
+    os.mkdir("bin")
+    for name in ("fake", "editor"):
+        write(f"bin/{name}", f"""#!/bin/sh
+{{ echo "{name}"; for a; do echo "<$a>"; done; stty -a | grep -ow -e '-*icanon' -e '-*echo'; }} >> "$LOG"
+""")
+        os.chmod(f"bin/{name}", 0o755)
+    log = os.path.abspath("log")
+    env = {"LOG": log, "PATH": os.path.abspath("bin") + ":" + ENV["PATH"], "EDITOR": "fake -x"}
+
+    def edited():
+        text = open(log).read().split("\n")[:-1] if os.path.exists(log) else []
+        write(log, "")
+        return text
+
+    names = ["plain", "it's $(touch oops) \"q\"", "ação"]
+    files(["e/" + n for n in names] + ["e/other", "e/secret"])
+    write("e/binary", "a\0b")
+    os.mkfifo("e/pipe")
+    s = Session("e", env=env)
+    for name in names:
+        s.send(double(6, next(r for r in s.lines if name[:4] in s.text(r))))
+        s.wait(lambda: os.path.exists(log) and os.path.getsize(log))
+        got = edited()
+        check("double click edits: " + name, got == ["fake", "<-x>", f"<e/{name}>", "icanon", "echo"], got)
+    check("the path is not run by the shell", not os.path.exists("oops"))
+    s.wait(lambda: s.out.endswith("\033[0m"))
+    check("the tree is back", s.status() == "Selected: e/ação" and len(s.screen()) == 8, s.status())
+    y, other = s.row_of("plain"), s.row_of("other")
+    s.send(click(6, y))
+    time.sleep(0.6)
+    s.send(click(6, y))
+    s.send(click(6, other) + click(6, y))
+    s.send("\033[<0;6;%dM" % y)
+    check("no editor for slow clicks, two files or before the release", edited() == [])
+    s.send("\033[<0;6;%dm" % y)
+    s.wait(lambda: os.path.getsize(log))
+    check("editor after the release", edited()[:1] == ["fake"])
+    s.send(double(6, s.row_of("binary")))
+    check("binary file", s.status() == "Not opened: Binary file" and edited() == [], s.status())
+    s.send(double(6, s.row_of("pipe")))
+    check("not a regular file", s.status() == "Not opened: Not a regular file", s.status())
+    s.send(click(6, other))
+    check("the message goes away", s.status() == "Selected: e/other", s.status())
+    if os.getuid() != 0:
+        os.chmod("e/secret", 0)
+        s.send(double(6, s.row_of("secret")))
+        check("unreadable file", s.status() == "Not opened: Permission denied", s.status())
+    check("q restores the terminal after editing", s.quit() and s.proc.returncode == 0)
+
+    files(["-d/file"])
+    for args, extra, want in ((["e"], {"VISUAL": "fake -v"}, ["fake", "<-v>", "<e/plain>"]),
+                              (["e"], {"EDITOR": ""}, ["editor", "<e/plain>"]),
+                              (["--", "-d"], {"EDITOR": "fake"}, ["fake", "<./-d/file>"])):
+        s = Session(*args, env={**env, **extra})
+        s.send(double(6, s.row_of("file" if "-d" in args else "plain")))
+        s.wait(lambda: os.path.getsize(log))
+        got = edited()
+        check(f"editor choice: {extra} {args}", got[:len(want)] == want, got)
+        s.quit()
+    s = Session("e", env={**env, "EDITOR": "no-such-editor"})
+    s.send(double(6, s.row_of("plain")))
+    s.wait(lambda: "status 127" in s.status())
+    check("missing editor", s.status().startswith("The editor failed (status 127)"), s.status())
+    s.quit()
+
+
+def test_scroll():
     files([f"big/{i:03}-{'n' * 60}" for i in range(100)])
     s = Session("big", rows=11, cols=30)
     check("lines are cut", all(len(t) <= 30 for t in s.screen()) and len(s.screen()) == 10, s.screen())
@@ -225,7 +300,8 @@ def main():
     check("SIGTERM restores the terminal", s.finish(lambda: s.proc.send_signal(signal.SIGTERM))
           and s.proc.returncode == -signal.SIGTERM, s.proc.returncode)
 
-    # Directories without content.
+
+def test_no_content():
     os.mkdir("empty")
     s = Session("empty", "missing")
     check("empty and missing", s.screen() == ["▾ empty  [empty]", "missing  [error opening dir]"], s.screen())
@@ -239,12 +315,27 @@ def main():
         os.chmod("nox", 0o755)
 
 
-work = tempfile.mkdtemp()
-try:
-    os.chdir(work)
-    main()
-finally:
-    os.chdir("/")
-    shutil.rmtree(work)
-print(f"{failed} failed")
-sys.exit(failed != 0)
+def run(test):
+    """Run test in a child process, in a new directory.  Returns the child's id."""
+    pid = os.fork()
+    if pid:
+        return pid
+    work = tempfile.mkdtemp()
+    try:
+        os.chdir(work)
+        make_files()
+        test()
+    except Exception:
+        check(test.__name__, False, traceback.format_exc())
+    finally:
+        os.chdir("/")
+        shutil.rmtree(work)
+    sys.stdout.flush()
+    os._exit(failed != 0)
+
+
+if __name__ == "__main__":
+    pids = [run(t) for t in (test_listing, test_mouse, test_open_close, test_editor, test_scroll, test_no_content)]
+    bad = sum(os.waitpid(pid, 0)[1] != 0 for pid in pids)
+    print(f"{bad} of {len(pids)} parts failed")
+    sys.exit(bad != 0)
