@@ -762,7 +762,7 @@ M2.1 a M2.4 foram implementados junto com M1.2 a M1.5.
 
 ** M3 — Estado da árvore
 
-*** NEXT M3.1 — Estado expandido/recolhido
+*** DONE M3.1 — Estado expandido/recolhido
 
 Representação conceitual:
 
@@ -774,15 +774,26 @@ Representação conceitual:
 ▸ directory/
 #+end_example
 
-*** TODO M3.2 — Expandir diretório com mouse
+*** DONE M3.2 — Expandir diretório com mouse
 
-*** TODO M3.3 — Recolher diretório com mouse
+*** DONE M3.3 — Recolher diretório com mouse
 
-*** TODO M3.4 — Preservar estado durante redraw
+*** DONE M3.4 — Preservar estado durante redraw
+
+Resultado (M3.1 a M3.4), em ~tree/interactive.c~:
+
+- ~▸~ e ~▾~ antes do nome indicam diretório fechado e aberto; ~+~ e ~-~ quando
+  a saída não é UTF-8. A marca também é clicável.
+- Um clique abre um nível ou fecha tudo dentro do diretório.
+- Fechar libera os nós, e abrir lê o diretório de novo. Assim, reabrir mostra
+  os arquivos atuais e sempre um só nível, e o campo ~loaded~ previsto em M0.6
+  não é necessário.
+- A posição da rolagem é mantida, exceto quando a árvore fica menor que ela.
+- Links para diretórios só abrem com ~-l~; sem ela, são apenas selecionados.
 
 ** M4 — Ações
 
-*** TODO M4.1 — Abrir arquivo
+*** NEXT M4.1 — Abrir arquivo
 
 *** TODO M4.2 — Abrir/navegar diretório
 
@@ -878,10 +889,10 @@ arquivos ou diretórios pessoais.
 
 * Próxima sessão
 
-** NEXT M3.1 a M3.4 — Abrir e fechar diretórios com o clique
+** NEXT M4.1 — Abrir arquivo
 
-Em ~tree/interactive.c~: o clique em um diretório lê e abre um nível, ou
-fecha tudo dentro dele. Refazer ~rows~ e manter a posição da rolagem.
+Decidir primeiro M4.3 (~xdg-open~ ou editor) e M2.5 (clique simples ou
+duplo). O uso local (M5.17) já pode começar.
 
 * Histórico de commits
 
@@ -974,5 +985,5 @@ ao mantenedor do upstream. Tarefa: M5.17.
 A próxima atividade é:
 
 #+begin_example
-M3.1 — Estado expandido/recolhido
+M4.1 — Abrir arquivo
 #+end_example

@@ -603,8 +603,8 @@ Estado atual:
 [M0] Investigação do upstream     ✓
 [M1] Protótipo                    ✓
 [M2] Mouse interaction            ✓
-[M3] Tree state                   ← atual
-[M4] File actions                 ☐
+[M3] Tree state                   ✓
+[M4] File actions                 ← atual
 [M5] Compatibility tests          ☐
 [M6] Architectural evaluation     ☐
 [M7] Upstream proposal            ☐
