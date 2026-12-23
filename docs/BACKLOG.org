@@ -905,7 +905,8 @@ real, e registrar em ~docs/LOG_USO.org~:
 - [X] "Open in a window" com o ~xdg-open~ de verdade, no Konsole (2026-12-22)
 - [ ] "Copy path" no Konsole sem ~xclip~: depende de o terminal aceitar OSC 52
 - [ ] "Copy path" com ~xclip~, ~xsel~ e ~wl-copy~ de verdade
-- [ ] Outros terminais além do Konsole, anotando o nome e a versão
+- [X] GNOME Terminal 3.46.8 (2026-12-22)
+- [ ] Outros terminais, como o ~xterm~, anotando o nome e a versão
 - [ ] Sessão Wayland (até aqui, só X11)
 - [ ] SSH (M5.15)
 - [ ] ~tmux~ em terminal real (M5.16) e ~screen~

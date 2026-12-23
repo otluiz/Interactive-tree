@@ -58,12 +58,12 @@ topo.
 
 ** 2026-12-22 — opções do menu com programas de verdade
 - commit: ~f0b5c3a~ (~nano~); "Open in a window" em uma versão anterior
-- terminal: Konsole 22.12.3, X11; depois, uma janela fora do Konsole (qual, a
-  confirmar)
+- terminal: Konsole 22.12.3 e GNOME Terminal 3.46.8, X11
 - comando: ~tree --interactive~, botão direito em um arquivo
 - esperado: a quarta opção abre o ~nano~ no terminal; "Open in a window" abre o
   programa padrão
-- aconteceu: como esperado; fora do Konsole, também funcionou normalmente
+- aconteceu: como esperado no Konsole; no GNOME Terminal, também funcionou
+  normalmente
 - correção: nenhuma
 
 ** 2026-12-22 — duplo clique abre o ~nano~ em vez do Emacs
