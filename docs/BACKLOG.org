@@ -758,7 +758,9 @@ M2.1 a M2.4 foram implementados junto com M1.2 a M1.5.
 
 *** DONE M2.4 — Implementar clique
 
-*** TODO M2.5 — Avaliar duplo clique
+*** DONE M2.5 — Avaliar duplo clique
+
+Adotado para abrir arquivos (M4.1): dois cliques no mesmo nome em até 0,5 s.
 
 ** M3 — Estado da árvore
 
@@ -793,15 +795,38 @@ Resultado (M3.1 a M3.4), em ~tree/interactive.c~:
 
 ** M4 — Ações
 
-*** NEXT M4.1 — Abrir arquivo
+*** DONE M4.1 — Abrir arquivo
 
-*** TODO M4.2 — Abrir/navegar diretório
+Resultado: duplo clique abre o arquivo no editor, no mesmo terminal. Ao sair
+dele, a árvore volta como estava.
 
-*** TODO M4.3 — Definir mecanismo de abertura
+- O editor abre ao soltar o botão, para não receber os eventos do mouse.
+- Binários (com byte nulo nos primeiros 8000), arquivos especiais e sem
+  permissão não são abertos; o motivo aparece na última linha.
+- O caminho nunca é interpretado pelo shell nem tomado por uma opção.
+- Testado com ~emacs -nw~ e ~nano~ reais em terminal simulado.
 
-Investigar ~xdg-open~ e alternativas.
+Limite conhecido: tamanho e data (~-s~, ~-D~) só são atualizados ao reabrir o
+diretório.
 
-*** TODO M4.4 — Evitar acoplamento a aplicações específicas
+*** DONE M4.2 — Abrir/navegar diretório
+
+Resolvido em M3: um clique abre ou fecha.
+
+*** DONE M4.3 — Definir mecanismo de abertura
+
+Decisão (2026-12-22): ~$VISUAL~, depois ~$EDITOR~, depois o padrão do sistema
+(~editor~, ~nano~ ou ~vi~). ~xdg-open~ fica para uma avaliação futura, para
+binários.
+
+*** DONE M4.4 — Evitar acoplamento a aplicações específicas
+
+Nenhum editor é fixado no código: a escolha é do usuário (M4.3).
+
+*** TODO M4.5 — Avaliar menu com o botão direito
+
+Sugestão de Othon em 2026-12-22. Definir as ações antes de implementar;
+copiar, mover e apagar estão fora do escopo do projeto (README).
 
 ** M5 — Compatibilidade e testes
 
@@ -889,10 +914,9 @@ arquivos ou diretórios pessoais.
 
 * Próxima sessão
 
-** NEXT M4.1 — Abrir arquivo
+** NEXT M4.5 — Avaliar menu com o botão direito
 
-Decidir primeiro M4.3 (~xdg-open~ ou editor) e M2.5 (clique simples ou
-duplo). O uso local (M5.17) começou em 2026-12-22.
+Continuar também o uso local (M5.17) e registrar em ~docs/LOG_USO.org~.
 
 * Histórico de commits
 
@@ -985,5 +1009,5 @@ ao mantenedor do upstream. Tarefa: M5.17.
 A próxima atividade é:
 
 #+begin_example
-M4.1 — Abrir arquivo
+M4.5 — Avaliar menu com o botão direito
 #+end_example
