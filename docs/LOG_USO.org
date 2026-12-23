@@ -57,6 +57,16 @@ topo.
 - correção:
 #+end_example
 
+** 2026-12-22 — colar em uma janela de SSH o caminho copiado localmente
+- commit: ~2ac7abd~, com ~xclip~ instalado
+- terminal: janelas com sessões SSH abertas, X11
+- comando: ~tree --interactive~ no computador local, "Copy path", e colar na
+  janela do SSH
+- esperado: o caminho colado
+- aconteceu: como esperado
+- correção: nenhuma. O ~tree~ rodando na máquina remota ainda não foi testado
+  (M5.15)
+
 ** 2026-12-22 — "Copy path" funciona no xterm
 - commit: ~2ac7abd~, com ~xclip~ instalado
 - terminal: xterm 379, X11
