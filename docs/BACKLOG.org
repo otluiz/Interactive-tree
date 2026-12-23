@@ -875,7 +875,10 @@ Resultado: implementado com três ações por item, mais o ~nano~ nos arquivos.
 
 *** TODO M5.14 — Redirecionamento
 
-*** TODO M5.15 — SSH
+*** DONE M5.15 — SSH
+
+Funciona com o ~tree~ rodando em um servidor sem X11. "Copy path" não copia
+nesse caso: ver ~docs/LOG_USO.org~, 2026-12-23.
 
 *** TODO M5.16 — tmux
 
@@ -916,7 +919,8 @@ real, e registrar em ~docs/LOG_USO.org~:
 - [ ] Outros terminais, anotando o nome e a versão
 - [ ] Sessão Wayland (até aqui, só X11)
 - [X] Colar em uma janela de SSH o caminho copiado localmente (2026-12-22)
-- [ ] SSH, com o ~tree~ rodando na máquina remota (M5.15)
+- [X] SSH, com o ~tree~ rodando na máquina remota, menos "Copy path" (M5.15,
+  2026-12-23)
 - [ ] ~tmux~ em terminal real (M5.16) e ~screen~
 - [ ] Vazamentos de memória: o AddressSanitizer roda sem essa detecção
 - [ ] Compilar e testar fora do Linux, como no macOS (M6.3)
@@ -960,8 +964,8 @@ real, e registrar em ~docs/LOG_USO.org~:
 ** M5.17 — Uso local em produção
 
 Usar no dia a dia e registrar em ~docs/LOG_USO.org~. Em paralelo, os itens de
-M5.18, que os testes automáticos não verificam: "Copy path" no Konsole, outros
-terminais, SSH e ~tmux~.
+M5.18, que os testes automáticos não verificam: ~tmux~, ~screen~, Wayland,
+vazamentos de memória e outros sistemas.
 
 * Histórico de commits
 

@@ -57,6 +57,18 @@ topo.
 - correção:
 #+end_example
 
+** 2026-12-23 — ~tree~ rodando em uma máquina remota, por SSH
+- commit: ~2ac7abd~, copiado com ~scp~
+- terminal: sessão SSH; servidor Linux com instalação mínima, sem X11 e sem
+  ~xclip~
+- comando: ~ssh -t servidor ./tree-teste --interactive~
+- esperado: igual ao uso local, menos "Copy path" e "Open in a window", que
+  dependem de programas gráficos
+- aconteceu: funcionou, menos "Copy path"
+- correção: nenhuma. Sem ~xclip~ no servidor, a cópia depende de o terminal
+  local aceitar o pedido (OSC 52), e os três já testados não aceitam. Alternativa:
+  selecionar o caminho na última linha com Shift e o mouse
+
 ** 2026-12-22 — colar em uma janela de SSH o caminho copiado localmente
 - commit: ~2ac7abd~, com ~xclip~ instalado
 - terminal: janelas com sessões SSH abertas, X11
