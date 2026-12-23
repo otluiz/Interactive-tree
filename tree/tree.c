@@ -599,7 +599,8 @@ int main(int argc, char **argv)
       fprintf(stderr,"tree: --interactive cannot be used with %s.\n", conflict);
       exit(EXIT_FAILURE);
     }
-    if (!isatty(STDOUT_FILENO)) {
+    const char *term = getenv("TERM");
+    if (!isatty(STDOUT_FILENO) || term == NULL || !strcmp(term, "dumb")) {
       fprintf(stderr,"tree: --interactive requires a terminal.\n");
       exit(EXIT_FAILURE);
     }
@@ -644,8 +645,8 @@ int main(int argc, char **argv)
   needfulltree = flag.du || flag.prune || flag.matchdirs || flag.fromfile || flag.condense_singletons;
 
   if (flag.interactive) {
-    fprintf(stderr,"tree: --interactive is not implemented yet.\n");
-    exit(EXIT_FAILURE);
+    interactive(dirname);
+    return EXIT_SUCCESS;
   }
 
   emit_tree(dirname, needfulltree);

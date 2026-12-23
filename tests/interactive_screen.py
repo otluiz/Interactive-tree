@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Drives tree --interactive in a pseudo-terminal.
+
+Usage: make -C tree && tests/interactive_screen.py [path of the tree binary]
+"""
+import fcntl, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
+
+TREE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else
+                       os.path.join(os.path.dirname(__file__), "../tree/tree"))
+ENV = {"PATH": os.environ["PATH"], "TERM": "xterm-256color", "COLORTERM": "truecolor",
+       "LC_ALL": "C.UTF-8", "LS_COLORS": "di=01;34:ln=01;36"}
+DARK, LIGHT = "\033[48;2;85;107;47m", "\033[48;2;180;238;180m"
+ESCAPE = re.compile(r"\033(?:\][^\033\a]*(?:\033\\|\a)|\[[^@-~]*[@-~]|[ -/]+[0-~])")
+ENV.update({k: v for k, v in os.environ.items() if k.endswith("SAN_OPTIONS")})  # for sanitizer builds
+failed = 0
+
+
+def check(name, ok, detail=""):
+    global failed
+    failed += not ok
+    print("ok  " if ok else "FAIL", name, "" if ok else detail)
+
+
+def plain(s):
+    return ESCAPE.sub("", s)
+
+
+class Session:
+    def __init__(self, *args, rows=200, cols=300, env=None):
+        self.master, self.slave = pty.openpty()
+        self.resize(rows, cols)
+        self.before = termios.tcgetattr(self.slave)
+        self.proc = subprocess.Popen([TREE, "--interactive", *args], stdin=self.slave, stdout=self.slave,
+                                     stderr=self.slave, env={**ENV, **(env or {})}, start_new_session=True,
+                                     preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+        self.out, self.lines = "", {}
+        self.wait(lambda: "\033[0;7m" in self.out)
+
+    def resize(self, rows, cols):
+        fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+    def wait(self, done=None, timeout=5):
+        """Read until done() holds and the output pauses."""
+        raw, end = b"", time.time() + timeout
+        while time.time() < end:
+            if select.select([self.master], [], [], 0.05)[0]:
+                raw += os.read(self.master, 1 << 20)
+                self.out = raw.decode(errors="replace")
+            elif done is None or done():
+                break
+        for row, text in re.findall(r"\033\[(\d+);1H(.*?)(?=\033\[\d+;1H|\Z)", self.out, re.S):
+            self.lines[int(row)] = text
+
+    def send(self, s):
+        os.write(self.master, s.encode())
+        self.wait()
+
+    def text(self, row):
+        return plain(self.lines.get(row, ""))
+
+    def screen(self):
+        return [self.text(r) for r in sorted(self.lines)[:-1] if self.text(r)]
+
+    def status(self):
+        return self.text(max(self.lines))
+
+    def row_of(self, name):
+        return next(r for r in self.lines if self.text(r).endswith(name))
+
+    def finish(self, action):
+        action()
+        self.wait(lambda: self.proc.poll() is not None)
+        self.proc.wait(5)
+        return ("\033[?1003l" in self.out and "\033[?1049l" in self.out
+                and termios.tcgetattr(self.slave) == self.before)
+
+    def quit(self):
+        return self.finish(lambda: os.write(self.master, b"q"))
+
+
+def move(x, y): return f"\033[<35;{x};{y}M"
+def click(x, y): return f"\033[<0;{x};{y}M\033[<0;{x};{y}m"
+
+
+def listing(*args):
+    out = subprocess.run([TREE, "--noreport", *args], env=ENV, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return plain(out.stdout.decode()).splitlines()
+
+
+def files(spec):
+    for name in spec:
+        os.makedirs(os.path.dirname(name) or ".", exist_ok=True)
+        if not name.endswith("/"):
+            open(name, "w").close()
+
+
+def write(name, text):
+    with open(name, "w") as f:
+        f.write(text)
+
+
+def main():
+    files(["r/alpha/deep/z.txt", "r/alpha/keep.o", "r/alpha/x.o", "r/beta/one", "r/beta/two", "r/.hid/h",
+           "r/ação.txt", "r/日本.txt", "r/new\nline", "r/sp ace", "r/z", "s/only"])
+    os.symlink("alpha", "r/link")
+    write("r/.gitignore", "*.o\n")
+    write("r/alpha/.gitignore", "!keep.o\n")
+    write("r/.info", "z\n\tfirst\n\tsecond\nbeta\n\tsingle\n")
+    write("ignore", "one\n")
+
+    # Everything open, the screen must equal the normal listing.
+    for args in ([], ["-a"], ["-d"], ["-f"], ["-F"], ["-C"], ["-A"], ["-i"], ["-Q"], ["-p", "-h"], ["-p", "--metafirst"],
+                 ["--gitignore"], ["--gitfile=ignore"], ["--gitfile=ignore", "--gitignore"], ["--info"],
+                 ["--info", "-p"], ["--dirsfirst", "-r"], ["-U"], ["-I", "beta"], ["-P", "*.txt"], ["-x"],
+                 ["--filelimit", "2"], ["--charset=ascii"], ["--compress=3"], ["--hyperlink"], ["-L", "2"], ["-L", "1"]):
+        cmd = [*(args if "-L" in args else ["-L", "9", *args]), "r", "s"]
+        s = Session(*cmd)
+        want = listing(*cmd)
+        got = [line.removesuffix("  [empty]") for line in s.screen()]  # the listing has no such note
+        check("same as listing: " + " ".join(args), got == want, f"\n{got}\n{want}")
+        s.quit()
+    s = Session("r/")
+    check("one level by default", s.screen() == listing("-L", "1", "r/"), s.screen())
+    s.quit()
+
+    # Hover and selection.
+    s = Session("r", "s")
+    y = s.row_of("ação.txt")
+    s.send(move(5, y))
+    check("hover highlights the name", f"── {DARK}ação.txt\033[0m" in s.lines[y].replace("\u00a0", " "), repr(s.lines[y]))
+    s.send(move(12, y))
+    check("last column is part of the name", DARK in s.lines[y])
+    s.send(move(13, y))
+    check("one column after is not", DARK not in s.lines[y])
+    s.send(move(4, y))
+    check("nor the connector", DARK not in s.lines[y])
+    y = s.row_of("日本.txt")
+    s.send(move(12, y))
+    check("wide characters", DARK in s.lines[y])
+    s.send(click(12, y))
+    check("click selects the path", s.status() == "Selected: r/日本.txt", s.status())
+    s.send(click(200, y))
+    check("click outside keeps the selection", s.status() == "Selected: r/日本.txt", s.status())
+    s.send(click(5, s.row_of("only")))
+    check("second root", s.status() == "Selected: s/only", s.status())
+    s.send(click(6, s.row_of("new\\012line"))[:7])
+    s.send(click(6, s.row_of("new\\012line"))[7:])
+    check("event split in two reads, name escaped", s.status() == "Selected: r/new\\012line", s.status())
+    s.send("\033]11;rgb:ffff/ffff/ffff\033\\" + move(5, s.row_of("only")))
+    check("light background", LIGHT in s.lines[s.row_of("only")])
+    check("q restores the terminal", s.quit() and s.proc.returncode == 0)
+
+    s = Session("--info", "r")
+    s.send(click(8, s.row_of("first")))
+    check("comment lines are not files", s.status().startswith("Click"), s.status())
+    s.quit()
+
+    # Small screens and scrolling.
+    files([f"big/{i:03}-{'n' * 60}" for i in range(100)])
+    s = Session("big", rows=11, cols=30)
+    check("lines are cut", all(len(t) <= 30 for t in s.screen()) and len(s.screen()) == 10, s.screen())
+    check("cut at the edge", len(s.text(2)) == 30, s.text(2))
+    s.send("\033[<65;5;5M")
+    check("wheel down", "002-" in s.text(1), s.text(1))
+    s.send("\033[<65;5;5M" * 60 + click(6, 10))
+    check("stops at the end", "099-" in s.text(10) and "099-" in s.status(), s.status())
+    s.send("\033[<64;5;5M" * 60)
+    check("stops at the start", s.text(1) == "big", s.text(1))
+    s.resize(21, 80)
+    s.lines = {}
+    s.wait(lambda: len(s.lines) == 0 and "\033[21;1H" in s.out)
+    check("resize", len(s.screen()) == 20 and len(s.text(2)) == 68, (len(s.screen()), s.text(2)))
+    check("SIGTERM restores the terminal", s.finish(lambda: s.proc.send_signal(signal.SIGTERM))
+          and s.proc.returncode == -signal.SIGTERM, s.proc.returncode)
+
+    # Directories without content.
+    os.mkdir("empty")
+    s = Session("empty", "missing")
+    check("empty and missing", s.screen() == ["empty  [empty]", "missing  [error opening dir]"], s.screen())
+    check("control-C restores the terminal", s.finish(lambda: os.write(s.master, b"\3")))
+    if os.getuid() != 0:
+        files(["nox/f"])
+        os.chmod("nox", 0o444)
+        s = Session("nox")
+        check("no search permission", s.screen() == ["nox  [error opening dir]"], s.screen())
+        s.quit()
+        os.chmod("nox", 0o755)
+
+
+work = tempfile.mkdtemp()
+try:
+    os.chdir(work)
+    main()
+finally:
+    os.chdir("/")
+    shutil.rmtree(work)
+print(f"{failed} failed")
+sys.exit(failed != 0)

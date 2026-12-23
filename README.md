@@ -601,9 +601,9 @@ Estado atual:
 
 ```text
 [M0] Investigação do upstream     ✓
-[M1] Protótipo                    ← atual
-[M2] Mouse interaction            ☐
-[M3] Tree state                   ☐
+[M1] Protótipo                    ✓
+[M2] Mouse interaction            ✓
+[M3] Tree state                   ← atual
 [M4] File actions                 ☐
 [M5] Compatibility tests          ☐
 [M6] Architectural evaluation     ☐

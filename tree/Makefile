@@ -28,8 +28,8 @@ DESTDIR=${PREFIX}/bin
 MAN=tree.1
 # Probably needs to be ${PREFIX}/share/man for most systems now
 MANDIR=${PREFIX}/man
-OBJS=color.o file.o filter.o hash.o html.o info.o json.o list.o tree.o unix.o \
-     util.o xml.o strverscmp.o
+OBJS=color.o file.o filter.o hash.o html.o info.o interactive.o json.o list.o \
+     tree.o unix.o util.o xml.o strverscmp.o
 
 # Uncomment options below for your particular OS:
 
