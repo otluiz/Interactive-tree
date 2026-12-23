@@ -21,6 +21,7 @@
 #include <poll.h>
 #include <signal.h>
 #include <sys/ioctl.h>
+#include <sys/wait.h>
 #include <termios.h>
 
 extern struct Flags flag;
@@ -35,6 +36,7 @@ extern char realbasepath[PATH_MAX];
 extern size_t dirpathoffset;
 
 #define WHEEL_ROWS 3
+#define DOUBLE_CLICK_MS 500
 
 struct node {
   struct _info *info;		/* NULL if the directory given does not exist */
@@ -58,6 +60,9 @@ static size_t nrows, maxrows, top;
 static int height, width;	/* of the area used by the tree */
 static int mousex, mousey;	/* 1-based, 0 until the mouse moves */
 static struct node *hover, *selected;
+static struct node *clicked, *opening;	/* last click, and second click still pressed */
+static long long clicktime;
+static char message[512];		/* shown on the last line until the next click */
 static bool lightbg, dirty;
 
 static int tty = -1;
@@ -221,7 +226,7 @@ static void toggle(struct node *n)
 {
   if (n->open) close_node(n);
   else open_levels(n, 1);
-  hover = NULL;		/* may have been freed */
+  hover = clicked = NULL;	/* may have been freed */
   set_rows();
   dirty = true;
 }
@@ -419,12 +424,13 @@ static void draw(void)
   }
 
   outfile = memstream(&text, &tlen);
-  if (selected) {
+  if (*message) fputs(message, outfile);
+  else if (selected) {
     path = node_path(selected);
     fputs("Selected: ", outfile);
     printit(path);
     free(path);
-  } else fputs("Click a directory to open or close it, wheel to scroll, q to quit", outfile);
+  } else fputs("Click a directory to open or close it, double click a file to edit it, q to quit", outfile);
   fclose(outfile);
   outfile = save;
   fprintf(out, "\033[%d;1H\033[0;7m\033[K", height+1);
@@ -453,19 +459,35 @@ static void on_resize(int sig)
 static void restore_terminal(void)
 {
   static const char seq[] = "\033[?1003l\033[?1006l\033[?7h\033[0m\033[?25h\033[?1049l";
+  const struct timespec wait = { .tv_nsec = 50000000 };
 
   if (!active) return;
   active = false;
   put(seq, sizeof(seq) - 1);
+  /* Mouse events already on their way must not reach the shell or the editor: */
+  tcdrain(tty);
+  nanosleep(&wait, NULL);
   tcsetattr(tty, TCSAFLUSH, &saved);
+}
+
+static void enter_screen(void)
+{
+  /* Alternate screen, no cursor or line wrap, all mouse events; ask the background color: */
+  static const char seq[] = "\033[?1049h\033[?25l\033[?7l\033[?1003h\033[?1006h\033]11;?\033\\";
+  struct termios raw = saved;
+
+  raw.c_iflag &= (tcflag_t)~(ICRNL | IXON);
+  raw.c_lflag &= (tcflag_t)~(ECHO | ICANON | ISIG | IEXTEN);
+  raw.c_cc[VMIN] = 1;
+  raw.c_cc[VTIME] = 0;
+  active = true;
+  tcsetattr(tty, TCSAFLUSH, &raw);
+  put(seq, sizeof(seq) - 1);
 }
 
 static void setup_terminal(void)
 {
-  /* Alternate screen, no cursor or line wrap, all mouse events; ask the background color: */
-  static const char seq[] = "\033[?1049h\033[?25l\033[?7l\033[?1003h\033[?1006h\033]11;?\033\\";
   struct sigaction stop = { .sa_handler = on_stop }, resize = { .sa_handler = on_resize };
-  struct termios raw;
 
   if ((tty = open("/dev/tty", O_RDWR | O_CLOEXEC)) < 0 || tcgetattr(tty, &saved) < 0) {
     fprintf(stderr, "tree: --interactive requires a terminal.\n");
@@ -475,16 +497,8 @@ static void setup_terminal(void)
   sigaction(SIGTERM, &stop, NULL);
   sigaction(SIGHUP, &stop, NULL);
   sigaction(SIGWINCH, &resize, NULL);
-
-  raw = saved;
-  raw.c_iflag &= (tcflag_t)~(ICRNL | IXON);
-  raw.c_lflag &= (tcflag_t)~(ECHO | ICANON | ISIG | IEXTEN);
-  raw.c_cc[VMIN] = 1;
-  raw.c_cc[VTIME] = 0;
-  active = true;
   atexit(restore_terminal);
-  tcsetattr(tty, TCSAFLUSH, &raw);
-  put(seq, sizeof(seq) - 1);
+  enter_screen();
 }
 
 static void get_size(void)
@@ -497,6 +511,112 @@ static void get_size(void)
   }
   height = ws.ws_row > 1 ? ws.ws_row - 1 : 1;	/* the last line is the status */
   width = ws.ws_col;
+}
+
+/* ---- Editor ---- */
+
+/* Why path should not be opened in a text editor, or NULL. */
+static const char *not_text(const char *path)
+{
+  struct stat st;
+  char buf[8000];
+  ssize_t n;
+  int fd;
+
+  if (stat(path, &st) < 0) return strerror(errno);
+  if (!S_ISREG(st.st_mode)) return "Not a regular file";
+  if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) return strerror(errno);
+  n = read(fd, buf, sizeof(buf));
+  close(fd);
+  if (n < 0) return strerror(errno);
+  return memchr(buf, '\0', (size_t)n) ? "Binary file" : NULL;
+}
+
+/* Run the editor on path and wait for it.  Returns its exit status. */
+static int run_editor(const char *path)
+{
+  struct sigaction ignore = { .sa_handler = SIG_IGN }, oldint, oldquit;
+  const char *editor = getenv("VISUAL");
+  char *command;
+  int status = -1;
+  pid_t pid;
+
+  if (editor == NULL || *editor == '\0') editor = getenv("EDITOR");
+  if (editor == NULL || *editor == '\0')
+    editor = "$(command -v editor || command -v nano || echo vi)";
+  /* The editor may have arguments, so the shell splits it, but not the path: */
+  command = xmalloc(strlen(editor) + sizeof(" \"$1\""));
+  sprintf(command, "%s \"$1\"", editor);
+
+  sigaction(SIGINT, &ignore, &oldint);
+  sigaction(SIGQUIT, &ignore, &oldquit);
+  if ((pid = fork()) == 0) {
+    signal(SIGINT, SIG_DFL);
+    signal(SIGQUIT, SIG_DFL);
+    dup2(tty, STDIN_FILENO);
+    execl("/bin/sh", "sh", "-c", command, "sh", path, (char *)NULL);
+    _exit(127);
+  }
+  if (pid > 0) while (waitpid(pid, &status, 0) < 0 && errno == EINTR);
+  sigaction(SIGINT, &oldint, NULL);
+  sigaction(SIGQUIT, &oldquit, NULL);
+  free(command);
+  return pid > 0 && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+static void edit(const struct node *n)
+{
+  char *name = node_path(n), *path;
+  const char *problem;
+  int status;
+
+  /* Do not let the editor take the path for an option: */
+  path = xmalloc(strlen(name) + 3);
+  sprintf(path, "%s%s", *name == '-' ? "./" : "", name);
+  free(name);
+
+  if ((problem = not_text(path)) != NULL) snprintf(message, sizeof(message), "Not opened: %s", problem);
+  else {
+    restore_terminal();
+    status = run_editor(path);
+    enter_screen();
+    resized = 1;
+    if (status != 0) snprintf(message, sizeof(message), "The editor failed (status %d), check $VISUAL and $EDITOR", status);
+  }
+  free(path);
+  dirty = true;
+}
+
+/* ---- Events ---- */
+
+static long long now_ms(void)
+{
+  struct timespec t;
+
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
+}
+
+static void click(struct node *n, bool press)
+{
+  if (!press) {
+    /* Wait for the release, or the editor could receive it: */
+    if (opening != NULL && n == opening) edit(n);
+    opening = NULL;
+    return;
+  }
+  if (n == NULL) return;
+  if (*message) dirty = true;
+  *message = '\0';
+  selected = n;
+  if (can_open(n)) toggle(n);
+  else if (n == clicked && now_ms() - clicktime <= DOUBLE_CLICK_MS) {
+    opening = n;
+    clicked = NULL;
+  } else {
+    clicked = n;
+    clicktime = now_ms();
+  }
 }
 
 /* Reply to the background query: ESC ] 11 ; rgb:R/G/B, 1 to 4 hex digits each. */
@@ -512,8 +632,6 @@ static void background(const char *s)
 
 static void mouse(int button, int x, int y, bool press)
 {
-  struct node *n;
-
   switch (button & ~28) {	/* ignore shift, meta and control */
   case 64:
     scroll_to(top > WHEEL_ROWS ? top - WHEEL_ROWS : 0);
@@ -522,9 +640,7 @@ static void mouse(int button, int x, int y, bool press)
     scroll_to(top + WHEEL_ROWS);
     break;
   case 0:
-    if (!press || (n = node_at(x, y)) == NULL) break;
-    selected = n;
-    if (can_open(n)) toggle(n);
+    click(node_at(x, y), press);
     break;
   }
   mousex = x;
