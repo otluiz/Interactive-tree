@@ -257,6 +257,9 @@ void null_close(struct _info *file, int level, int needcomma);
 void emit_tree(char **dirname, bool needfulltree);
 struct totals listdir(char *dirname, struct _info **dir, int lev, dev_t dev, bool hasfulltree);
 
+/* interactive.c */
+void interactive(char **dirname);
+
 /* tree.c */
 void setoutput(const char *filename);
 void print_version(int nl);
