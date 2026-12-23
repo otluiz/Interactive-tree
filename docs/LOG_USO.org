@@ -40,6 +40,7 @@ instalado. O final ~-dirty~ indica mudanças fora de um commit.
 | 2026-12-22 | ~b15a647~ | manual explica como voltar ao ~tree~ do Debian   |
 | 2026-12-22 | ~1a3610a~ | menu mostra qual editor será aberto              |
 | 2026-12-22 | ~f0b5c3a~ | ~nano~ como quarta opção do menu                  |
+| 2026-12-22 | ~2ac7abd~ | "Copy path" para as duas seleções               |
 
 * Ocorrências
 
@@ -56,13 +57,44 @@ topo.
 - correção:
 #+end_example
 
+** 2026-12-23 — ~tree~ rodando em uma máquina remota, por SSH
+- commit: ~2ac7abd~, copiado com ~scp~
+- terminal: sessão SSH; servidor Linux com instalação mínima, sem X11 e sem
+  ~xclip~
+- comando: ~ssh -t servidor ./tree-teste --interactive~
+- esperado: igual ao uso local, menos "Copy path" e "Open in a window", que
+  dependem de programas gráficos
+- aconteceu: funcionou, menos "Copy path"
+- correção: nenhuma. Sem ~xclip~ no servidor, a cópia depende de o terminal
+  local aceitar o pedido (OSC 52), e os três já testados não aceitam. Alternativa:
+  selecionar o caminho na última linha com Shift e o mouse
+
+** 2026-12-22 — colar em uma janela de SSH o caminho copiado localmente
+- commit: ~2ac7abd~, com ~xclip~ instalado
+- terminal: janelas com sessões SSH abertas, X11
+- comando: ~tree --interactive~ no computador local, "Copy path", e colar na
+  janela do SSH
+- esperado: o caminho colado
+- aconteceu: como esperado
+- correção: nenhuma. O ~tree~ rodando na máquina remota ainda não foi testado
+  (M5.15)
+
+** 2026-12-22 — "Copy path" funciona no xterm
+- commit: ~2ac7abd~, com ~xclip~ instalado
+- terminal: xterm 379, X11
+- comando: ~tree --interactive~, botão direito em um arquivo, "Copy path"
+- esperado: colar o caminho com o botão do meio
+- aconteceu: como esperado; o botão do meio é a própria roda do mouse, que aceita
+  clique além de rolar
+- correção: nenhuma
+
 ** 2026-12-22 — "Copy path" com ~xclip~: falta o xterm
 - commit: ~f0b5c3a~, com ~xclip~ 0.13 instalado
 - terminal: Konsole 22.12.3, GNOME Terminal 3.46.8 e xterm 379, X11
 - comando: ~tree --interactive~, botão direito em um arquivo, "Copy path"
 - esperado: colar o caminho do arquivo em cada terminal
 - aconteceu: funcionou no Konsole e no GNOME Terminal; no xterm, não
-- correção: pendente (M5.18). Causa provável: o ~tree~ copia para a seleção
+- correção: ~2ac7abd~ copia para as duas, conferido no xterm. Causa: o ~tree~ copia para a seleção
   CLIPBOARD, e o xterm, por padrão, cola da PRIMARY (~selectToClipboard~ é
   falso, segundo o manual)
 
@@ -73,7 +105,7 @@ topo.
 - comando: ~tree --interactive~, botão direito em um arquivo, "Copy path"
 - esperado: o caminho do arquivo na área de transferência
 - aconteceu: nada foi copiado; no xterm, as outras três opções funcionaram
-- correção: pendente (M5.18). Sem esses programas, a cópia é só um pedido ao
+- correção: instalar o ~xclip~; a mensagem agora avisa (~2ac7abd~). Sem ele, a cópia é só um pedido ao
   terminal (OSC 52), que não informa se foi aceito
 
 ** 2026-12-22 — opções do menu com programas de verdade
