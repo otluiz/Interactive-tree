@@ -830,11 +830,11 @@ copiar, mover e apagar estão fora do escopo do projeto (README).
 
 Resultado: implementado com três ações por item.
 
-| Arquivo                          | Diretório                 |
-|----------------------------------+---------------------------|
-| abrir no editor                  | abrir ou fechar           |
-| abrir com o programa padrão      | abrir no gerenciador      |
-| copiar o caminho                 | copiar o caminho          |
+| Arquivo                                  | Diretório            |
+|------------------------------------------+----------------------|
+| editar no terminal, com o nome do editor | abrir ou fechar      |
+| abrir em uma janela (programa padrão)    | abrir no gerenciador |
+| copiar o caminho                         | copiar o caminho     |
 
 - ~xdg-open~ roda separado do ~tree~, que não espera por ele.
 - O caminho é copiado com ~wl-copy~, ~xclip~ ou ~xsel~. Sem nenhum deles, é

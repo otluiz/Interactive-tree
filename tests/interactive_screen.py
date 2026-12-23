@@ -316,15 +316,15 @@ def test_menu():
 
     s = Session("m", rows=12, cols=80, env=env)
     items = menu(s, "file")
-    check("menu of a file", items == {"Open in the editor": 4, "Open with the default program": 5, "Copy path": 6}, items)
+    check("menu of a file", items == {"Edit here (fake)": 4, "Open in a window": 5, "Copy path": 6}, items)
     s.out = ""
     s.send(move(8, 5))
-    check("the item under the mouse is highlighted", f"\033[5;6H\033[0;7m\033[0m{DARK} Open with" in s.out, repr(s.out[-900:]))
+    check("the item under the mouse is highlighted", f"\033[5;6H\033[0;7m\033[0m{DARK} Open in a" in s.out, repr(s.out[-900:]))
     s.send(click(8, 4))
     check("open in the editor", logged() == "edit m/file\n")
     items = menu(s, "file")
     start = time.time()
-    s.send(click(8, items["Open with the default program"]))
+    s.send(click(8, items["Open in a window"]))
     check("open with the default program, without waiting", logged() == f"open {here}/m/file\n"
           and time.time() - start < 2 and s.status() == "Opening with the default program", s.status())
 
@@ -350,7 +350,7 @@ def test_menu():
         s.send(keys)
         s.wait(lambda: "\033[1;1H" in s.out)
         check(f"{name} closes the menu", "\033[1;1H" in s.out and "Copy path" not in s.out)
-    y = menu(s, "file")["Open in the editor"]
+    y = menu(s, "file")["Edit here (fake)"]
     s.send(f"\033[<0;8;{y}M\033[<0;60;9m")
     check("releasing outside does nothing", not os.path.exists(log))
     s.send("\033")
@@ -369,17 +369,26 @@ def test_menu():
           and s.status().startswith("Copied: /"), s.status())
     check("q restores the terminal after the menu", s.quit() and s.proc.returncode == 0)
 
+    # The menu names the editor that will open.
+    os.symlink("fake", "bin/editor")
+    for extra, want in (({"EDITOR": "emacs -nw"}, "emacs -nw"), ({"EDITOR": "a", "VISUAL": "b"}, "b"),
+                        ({"EDITOR": ""}, "fake"), ({"EDITOR": "x" * 60}, "x" * 40)):
+        s = Session("m", env={**env, **extra})
+        items = menu(s, "file")
+        check(f"editor name: {extra}", list(items)[0] == f"Edit here ({want})", items)
+        s.quit()
+
     # Without room below or to the right, and without a desktop.
     s = Session("m", rows=6, cols=33, env={**env, "DISPLAY": ""})
     items = menu(s, "last")
     check("menu above the name", max(items.values()) < s.row_of("last"), items)
     s.quit()
     s = Session("m", env={k: v for k, v in env.items() if k != "DISPLAY"})
-    s.send(click(8, menu(s, "file")["Open with the default program"]))
+    s.send(click(8, menu(s, "file")["Open in a window"]))
     check("no desktop", s.status() == "Not opened: no graphical session", s.status())
     s.quit()
     s = Session("m", env={**env, "PATH": os.path.abspath("m")})
-    s.send(click(8, menu(s, "file")["Open with the default program"]))
+    s.send(click(8, menu(s, "file")["Open in a window"]))
     check("no xdg-open", s.status() == "Not opened: xdg-open: No such file or directory", s.status())
     s.quit()
 

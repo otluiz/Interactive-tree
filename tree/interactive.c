@@ -576,18 +576,44 @@ static const char *not_text(const char *path)
   return memchr(buf, '\0', (size_t)n) ? "Binary file" : NULL;
 }
 
+#define DEFAULT_EDITOR "$(command -v editor || command -v nano || echo vi)"
+
+/* The editor chosen by the user, or NULL. */
+static const char *user_editor(void)
+{
+  const char *editor = getenv("VISUAL");
+
+  if (editor == NULL || *editor == '\0') editor = getenv("EDITOR");
+  return editor && *editor ? editor : NULL;
+}
+
+/* What to call the editor in the menu.  On Debian "editor" is a link to the real one. */
+static const char *editor_name(void)
+{
+  static char name[64];
+  FILE *fp;
+
+  if (user_editor() != NULL) return user_editor();
+  if (*name == '\0') {
+    strcpy(name, "default");
+    if ((fp = popen("basename \"$(readlink -f \"" DEFAULT_EDITOR "\")\" 2>/dev/null", "r")) != NULL) {
+      if (fgets(name, sizeof(name), fp) == NULL || *name == '\n') strcpy(name, "default");
+      pclose(fp);
+    }
+    name[strcspn(name, "\n")] = '\0';
+  }
+  return name;
+}
+
 /* Run the editor on path and wait for it.  Returns its exit status. */
 static int run_editor(const char *path)
 {
   struct sigaction ignore = { .sa_handler = SIG_IGN }, oldint, oldquit;
-  const char *editor = getenv("VISUAL");
+  const char *editor = user_editor() ? user_editor() : DEFAULT_EDITOR;
   char *command;
   int status = -1;
   pid_t pid;
 
-  if (editor == NULL || *editor == '\0') editor = getenv("EDITOR");
-  if (editor == NULL || *editor == '\0')
-    editor = "$(command -v editor || command -v nano || echo vi)";
   /* The editor may have arguments, so the shell splits it, but not the path: */
   command = xmalloc(strlen(editor) + sizeof(" \"$1\""));
   sprintf(command, "%s \"$1\"", editor);
@@ -744,7 +770,7 @@ static void copy_path(struct node *n)
 
 static void add_item(const char *label, void (*action)(struct node *))
 {
-  int width_needed = (int)strlen(label) + 2;
+  int width_needed = put_text(NULL, label, strchr(label, '\0'), 0, false) + 2;
 
   menu.items[menu.count].label = label;
   menu.items[menu.count++].action = action;
@@ -753,13 +779,18 @@ static void add_item(const char *label, void (*action)(struct node *))
 
 static void open_menu(struct node *n, int x, int y)
 {
+  static char edit_label[64];
+
   menu.node = selected = n;
   menu.count = menu.width = 0;
   menu.pressed = -1;
   if (can_open(n)) add_item(n->open ? "Close" : "Open", toggle);
   if (n->info != NULL) {
-    if (!n->info->isdir) add_item("Open in the editor", edit);
-    add_item(n->info->isdir ? "Open in the file manager" : "Open with the default program", open_default);
+    if (!n->info->isdir) {
+      snprintf(edit_label, sizeof(edit_label), "Edit here (%.40s)", editor_name());
+      add_item(edit_label, edit);
+    }
+    add_item(n->info->isdir ? "Open in the file manager" : "Open in a window", open_default);
   }
   add_item("Copy path", copy_path);
 
