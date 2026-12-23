@@ -3,7 +3,7 @@
 
 Usage: make -C tree && tests/interactive_screen.py [path of the tree binary]
 """
-import fcntl, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
+import base64, fcntl, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
 
 TREE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else
                        os.path.join(os.path.dirname(__file__), "../tree/tree"))
@@ -86,6 +86,9 @@ class Session:
 
 def move(x, y): return f"\033[<35;{x};{y}M"
 def click(x, y): return f"\033[<0;{x};{y}M\033[<0;{x};{y}m"
+
+
+def right(x, y): return f"\033[<2;{x};{y}M\033[<2;{x};{y}m"
 
 
 def double(x, y): return click(x, y) * 2
@@ -278,6 +281,109 @@ def test_editor():
     s.quit()
 
 
+def test_menu():
+    os.mkdir("bin")
+    log = os.path.abspath("log")
+
+    def program(name, body):
+        write(f"bin/{name}", "#!/bin/sh\n" + body)
+        os.chmod(f"bin/{name}", 0o755)
+
+    def logged():
+        end = time.time() + 5
+        while time.time() < end and not os.path.exists(log):
+            time.sleep(0.02)
+        text = open(log).read() if os.path.exists(log) else ""
+        if text:
+            os.remove(log)
+        return text
+
+    def menu(s, name):
+        """Right click on name; returns {label: row} of the menu."""
+        y = s.row_of(name)
+        s.out = ""
+        s.send(right(6, y))
+        frame = s.out[s.out.rindex("\033[1;1H"):]
+        return {plain(t).strip(): int(row) for row, col, t in
+                re.findall(r"\033\[(\d+);(\d+)H(.*?)(?=\033\[\d+;\d+H|\Z)", frame, re.S) if col != "1"}
+
+    program("fake", 'echo "edit $1" > "$LOG.new"; mv "$LOG.new" "$LOG"\n')
+    program("xdg-open", 'echo "open $1" > "$LOG.new"; mv "$LOG.new" "$LOG"; sleep 3\n')
+    files(["m/dir/in", "m/file", "m/last"])
+    os.symlink("dir", "m/link")
+    env = {"LOG": log, "PATH": os.path.abspath("bin") + ":" + ENV["PATH"], "EDITOR": "fake", "DISPLAY": ":99"}
+    here = os.getcwd()
+
+    s = Session("m", rows=12, cols=80, env=env)
+    items = menu(s, "file")
+    check("menu of a file", items == {"Open in the editor": 4, "Open with the default program": 5, "Copy path": 6}, items)
+    s.out = ""
+    s.send(move(8, 5))
+    check("the item under the mouse is highlighted", f"\033[5;6H\033[0;7m\033[0m{DARK} Open with" in s.out, repr(s.out[-900:]))
+    s.send(click(8, 4))
+    check("open in the editor", logged() == "edit m/file\n")
+    items = menu(s, "file")
+    start = time.time()
+    s.send(click(8, items["Open with the default program"]))
+    check("open with the default program, without waiting", logged() == f"open {here}/m/file\n"
+          and time.time() - start < 2 and s.status() == "Opening with the default program", s.status())
+
+    items = menu(s, "dir")
+    check("menu of a directory", list(items) == ["Open", "Open in the file manager", "Copy path"], items)
+    s.send(click(8, items["Open"]))
+    check("open a directory", any(t.endswith("in") for t in s.screen()) and s.status() == "Selected: m/dir", s.screen())
+    items = menu(s, "dir")
+    check("close it", list(items)[0] == "Close", items)
+    s.send(click(8, items["Close"]))
+    check("closed", not any(t.endswith("in") for t in s.screen()), s.screen())
+    s.send(click(8, menu(s, "dir")["Open in the file manager"]))
+    check("open in the file manager", logged() == f"open {here}/m/dir\n")
+    items = menu(s, "link -> dir")
+    check("menu of a link to a directory", list(items) == ["Open in the file manager", "Copy path"], items)
+
+    before = s.screen()
+    s.send(click(60, 2))
+    check("a click outside only closes the menu", "Copy path" not in "".join(s.screen()), before)
+    for name, keys in (("escape", "\033"), ("the wheel", "\033[<65;5;5M")):
+        menu(s, "file")
+        s.out = ""
+        s.send(keys)
+        s.wait(lambda: "\033[1;1H" in s.out)
+        check(f"{name} closes the menu", "\033[1;1H" in s.out and "Copy path" not in s.out)
+    y = menu(s, "file")["Open in the editor"]
+    s.send(f"\033[<0;8;{y}M\033[<0;60;9m")
+    check("releasing outside does nothing", not os.path.exists(log))
+    s.send("\033")
+    s.wait(lambda: False, 0.3)
+
+    # Copying: a clipboard program if there is one, else the terminal.
+    s.out = ""
+    s.send(click(8, menu(s, "file")["Copy path"]))
+    copied = re.search(r"\033\]52;c;([^\033]*)\033", s.out)
+    check("copy with the terminal", copied and base64.b64decode(copied[1]).decode() == f"{here}/m/file"
+          and s.status().startswith("Copied, if the terminal"), s.status())
+    program("xclip", 'cat > "$LOG.new"; mv "$LOG.new" "$LOG"\n')
+    s.out = ""
+    s.send(click(8, menu(s, "file")["Copy path"]))
+    check("copy with xclip", logged() == f"{here}/m/file" and "\033]52" not in s.out
+          and s.status().startswith("Copied: /"), s.status())
+    check("q restores the terminal after the menu", s.quit() and s.proc.returncode == 0)
+
+    # Without room below or to the right, and without a desktop.
+    s = Session("m", rows=6, cols=33, env={**env, "DISPLAY": ""})
+    items = menu(s, "last")
+    check("menu above the name", max(items.values()) < s.row_of("last"), items)
+    s.quit()
+    s = Session("m", env={k: v for k, v in env.items() if k != "DISPLAY"})
+    s.send(click(8, menu(s, "file")["Open with the default program"]))
+    check("no desktop", s.status() == "Not opened: no graphical session", s.status())
+    s.quit()
+    s = Session("m", env={**env, "PATH": os.path.abspath("m")})
+    s.send(click(8, menu(s, "file")["Open with the default program"]))
+    check("no xdg-open", s.status() == "Not opened: xdg-open: No such file or directory", s.status())
+    s.quit()
+
+
 def test_scroll():
     files([f"big/{i:03}-{'n' * 60}" for i in range(100)])
     s = Session("big", rows=11, cols=30)
@@ -335,7 +441,8 @@ def run(test):
 
 
 if __name__ == "__main__":
-    pids = [run(t) for t in (test_listing, test_mouse, test_open_close, test_editor, test_scroll, test_no_content)]
+    pids = [run(t) for t in (test_listing, test_mouse, test_open_close, test_editor, test_menu,
+                                test_scroll, test_no_content)]
     bad = sum(os.waitpid(pid, 0)[1] != 0 for pid in pids)
     print(f"{bad} of {len(pids)} parts failed")
     sys.exit(bad != 0)

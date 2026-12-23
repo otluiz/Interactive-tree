@@ -197,7 +197,7 @@ O projeto não pretende inicialmente:
 * implementar operações complexas de arquivos;
 * copiar, mover ou apagar arquivos;
 * editar arquivos;
-* implementar um sistema completo de menus;
+* implementar um sistema completo de menus (há apenas um pequeno menu no botão direito);
 * criar uma interface gráfica independente;
 * transformar a saída em HTML;
 * abandonar a representação textual tradicional do `tree`.
@@ -560,9 +560,7 @@ Decidido no M0: sem `--interactive`, a listagem tradicional não é alterada; li
 
 ### Arquivos
 
-* Usar `xdg-open` para arquivos que não são de texto?
-
-Decidido no M4: arquivos nunca são executados; binários e arquivos sem permissão não são abertos, e o motivo aparece na última linha.
+Decidido no M4: o `tree` nunca executa os arquivos; o menu do botão direito abre qualquer arquivo com o programa padrão (`xdg-open`); no editor, binários e arquivos sem permissão não são abertos, e o motivo aparece na última linha.
 
 ### Navegação por teclado
 
@@ -601,8 +599,8 @@ Estado atual:
 [M1] Protótipo                    ✓
 [M2] Mouse interaction            ✓
 [M3] Tree state                   ✓
-[M4] File actions                 ← atual
-[M5] Compatibility tests          ☐
+[M4] File actions                 ✓
+[M5] Compatibility tests          ← atual
 [M6] Architectural evaluation     ☐
 [M7] Upstream proposal            ☐
 [M8] Debian                       ☐
