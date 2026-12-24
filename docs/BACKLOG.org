@@ -880,7 +880,11 @@ Resultado: implementado com três ações por item, mais o ~nano~ nos arquivos.
 Funciona com o ~tree~ rodando em um servidor sem X11. "Copy path" não copia
 nesse caso: ver ~docs/LOG_USO.org~, 2026-12-23.
 
-*** TODO M5.16 — tmux
+*** DONE M5.16 — tmux
+
+Funciona no ~tmux~ 3.3a, no Konsole, também com a tela dividida. Sem ~xclip~,
+"Copy path" depende da configuração do ~tmux~: ver ~docs/LOG_USO.org~,
+2026-12-24.
 
 *** DOING M5.17 — Uso local em produção
 
@@ -921,7 +925,8 @@ real, e registrar em ~docs/LOG_USO.org~:
 - [X] Colar em uma janela de SSH o caminho copiado localmente (2026-12-22)
 - [X] SSH, com o ~tree~ rodando na máquina remota, menos "Copy path" (M5.15,
   2026-12-23)
-- [ ] ~tmux~ em terminal real (M5.16) e ~screen~
+- [X] ~tmux~ em terminal real, no Konsole (M5.16, 2026-12-24)
+- [ ] ~screen~
 - [X] Vazamentos de memória, com o LeakSanitizer (2026-12-23): só crescem com
   ~--gitignore~ ou ~--info~
 - [ ] Corrigir esse vazamento: faltam ~free()~ no código original do ~tree~, em
@@ -967,7 +972,7 @@ real, e registrar em ~docs/LOG_USO.org~:
 ** M5.17 — Uso local em produção
 
 Usar no dia a dia e registrar em ~docs/LOG_USO.org~. Em paralelo, os itens de
-M5.18, que os testes automáticos não verificam: ~tmux~, ~screen~, Wayland,
+M5.18, que os testes automáticos não verificam: ~screen~, Wayland,
 correção do vazamento e outros sistemas.
 
 * Histórico de commits
