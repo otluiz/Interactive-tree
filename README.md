@@ -2,6 +2,35 @@
 
 > Uma proposta de evolução do comando `tree` para permitir interação com a árvore de diretórios através do mouse, preservando a representação tradicional do `tree`.
 
+## Como instalar
+
+No Debian e derivados:
+
+```bash
+sudo apt install git build-essential
+git clone https://github.com/otluiz/Interactive-tree.git
+cd Interactive-tree
+./install_local.sh
+~/.local/bin/tree --interactive ~
+```
+
+* clique em um diretório: abre ou fecha;
+* duplo clique em um arquivo de texto: abre no editor;
+* botão direito: menu para abrir o arquivo ou copiar o caminho;
+* tecla `q`: sai.
+
+A instalação vale só para o seu usuário e não altera o pacote `tree` do Debian. Se `tree --interactive` não for reconhecido, abra uma nova sessão, para que `~/.local/bin` entre no `PATH`.
+
+Para desfazer:
+
+```bash
+rm ~/.local/bin/tree ~/.local/share/man/man1/tree.1
+```
+
+Este é um protótipo não oficial: não faz parte do Debian nem do projeto original.
+
+---
+
 ## 1. Visão geral
 
 Este projeto investiga e prototipa uma extensão do comando [`tree`](https://oldmanprogrammer.net/source.php?dir=projects/tree) para torná-lo **interativo através do mouse**, de maneira semelhante à experiência de navegação oferecida pelo **Dired do Emacs**.
